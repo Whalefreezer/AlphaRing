@@ -1,8 +1,9 @@
 #pragma once
 
 // Experiments toward more than four players (docs/EIGHT_PLAYERS.md). Compiled in only with -DALPHARING_LAB=ON; a
-// normal build has none of it. A file shared with a script outside the game (ALPHARING_LAB names it, else alpha_ring_lab.bin beside the DLL) stands in for the
-// controllers, so nothing has to be plugged in, and holds the switches and the measurements.
+// normal build has none of it. A file shared with a script outside the game (ALPHARING_LAB names it, else
+// alpha_ring_lab.bin beside the DLL) stands in for the controllers, so nothing has to be plugged in, and holds the
+// switches and the measurements.
 #ifdef ALPHARING_LAB
 
 #include <Windows.h>
@@ -22,7 +23,8 @@ namespace Lab {
         int flags;
         float yaw;               // between extra cameras, radians
         float back;              // how far they are pulled back
-        int spare[10];
+        int bodies;              // players to have beyond the game's four seats
+        int spare[9];
         // +0x108: measurements
         long long frames;        // drawn
         long long ticks;         // of the last frame, start to start
@@ -30,8 +32,18 @@ namespace Lab {
         long long frequency;
         long long module;        // halo3.dll
         long long tls;           // the render thread's game data
-        long long log[32];
+        long long log[32];       // +0x138
+        // +0x238: what the simulation was last told each player does (player_action_definition)
+        unsigned char action[16][0x88];
     };
+
+    // A player beyond the four seats: where they look, and where their eyes are.
+    struct Body {
+        bool here;
+        float yaw, pitch;
+        float eye[3];
+    };
+    extern Body g_bodies[4];
 
     Shared* Get(); // null without the file
 

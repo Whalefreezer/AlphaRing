@@ -87,13 +87,21 @@ namespace Halo3::Entry::LabViews {
             *region = Cell(players + i);
             float camera[0x3D0 / 4];
             memcpy(camera, cameras, sizeof(camera));
-            if (!lab->same) {
+            // position at 0, forward at 10, up at 13
+            if (i < 4 && Lab::g_bodies[i].here) {
+                auto& body = Lab::g_bodies[i];
+                float cp = cosf(body.pitch), sp = sinf(body.pitch), cy = cosf(body.yaw), sy = sinf(body.yaw);
+                memcpy(camera, body.eye, 12);
+                camera[10] = cy * cp, camera[11] = sy * cp, camera[12] = sp;
+                camera[13] = -cy * sp, camera[14] = -sy * sp, camera[15] = cp;
+                for (int k = 0; k < 3; ++k) camera[k] -= camera[10 + k] * lab->back;
+            } else if (!lab->same) {
                 float a = lab->yaw * (i + 1), c = cosf(a), s = sinf(a);
-                for (int v : {7, 10}) { // forward, up
+                for (int v : {10, 13}) {
                     float x = camera[v], y = camera[v + 1];
                     camera[v] = x * c - y * s, camera[v + 1] = x * s + y * c;
                 }
-                for (int k = 0; k < 3; ++k) camera[k] -= camera[7 + k] * lab->back;
+                for (int k = 0; k < 3; ++k) camera[k] -= camera[10 + k] * lab->back;
             }
             ((void (*)(void*, int, int, int, int, void*))(module + OFFSET_HALO3_PF_VIEW_SETUP))(own, 0, players, type, user, camera);
             own[0x2814] = i + 1 == lab->extras || i + 1 == Lab::kExtras;
