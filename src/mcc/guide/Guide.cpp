@@ -1,6 +1,7 @@
 #define NOMINMAX
 #include "Guide.h"
 
+#include "Blades.h"
 #include "Draw.h"
 #include "PlayerRows.h"
 
@@ -148,7 +149,8 @@ namespace MCC::Guide {
     struct Personal {
         bool open = false;
         ULONGLONG opened = 0;
-        int tab = TabSettings;
+        int tab = TabSettings, tab_before = TabSettings;
+        ULONGLONG turned = 0;    // to that tab
         int row = 0;
         int warned = 0;          // the direction pushed that would empty the team; pushing it again goes ahead
         ULONGLONG warned_at = 0;
@@ -159,8 +161,7 @@ namespace MCC::Guide {
     static Personal s_personal[kMaxSeats];
     static bool s_open = false;
     static ULONGLONG s_opened = 0, s_turned = 0; // the screen opened, a blade was turned to
-    static int s_turn_dir = 1;
-    static int s_page = PagePlayers, s_row = 0;
+    static int s_page = PagePlayers, s_page_before = PagePlayers, s_row = 0;
     static std::string s_notice; // why something was refused
     static ULONGLONG s_notice_at = 0;
 
@@ -289,6 +290,8 @@ namespace MCC::Guide {
         if (HoldToLeave(seat, pad, XINPUT_GAMEPAD_X, now)) return true;
         int turn = pad.pressed & XINPUT_GAMEPAD_RIGHT_SHOULDER ? 1 : pad.pressed & XINPUT_GAMEPAD_LEFT_SHOULDER ? -1 : 0;
         if (turn) {
+            p.tab_before = p.tab;
+            p.turned = now;
             do p.tab = (p.tab + turn + kTabs) % kTabs; while (!TabShown(p.tab));
             p.row = 0;
             p.warned = 0;
@@ -362,10 +365,10 @@ namespace MCC::Guide {
     }
 
     static void TurnPage(int turn, ULONGLONG now) {
+        s_page_before = s_page;
         s_page = (s_page + turn + kPages) % kPages;
         s_row = 0;
         s_turned = now;
-        s_turn_dir = turn;
         for (auto& p : s_personal) p.open = false, p.warned = 0, p.hold = 0;
         Play(SndPage);
     }
@@ -655,11 +658,14 @@ namespace MCC::Guide {
 
     // One row of a list. `stacked`: the label over the value, for a narrow seat.
     static void DrawRow(ImDrawList* dl, const Box& box, float text, const Row& row, bool chosen, bool stacked, float hold) {
-        if (chosen) Draw::Rect(dl, box, Draw::kGreen, text * 0.3f);
-        else dl->AddLine({box.x, box.b()}, {box.r(), box.b()}, IM_COL32(195, 202, 191, 255), 1.5f);
+        // in a seat's white card the chosen row is green; on a blade's coloured page it's a white plate
+        if (chosen && stacked) Draw::Rect(dl, box, Draw::kGreen, text * 0.3f);
+        else if (chosen) Draw::Plate(dl, box, text * 0.3f, text / 31.0f);
+        else if (stacked) dl->AddLine({box.x, box.b()}, {box.r(), box.b()}, IM_COL32(195, 202, 191, 255), 1.5f);
+        else Draw::Groove(dl, box.x, box.r(), box.b(), text / 31.0f);
         if (row.id == RowId::Leave && hold > 0)
             dl->AddRectFilled({box.x, box.y}, {box.x + box.w * hold, box.b()}, IM_COL32(226, 96, 84, 255), text * 0.3f);
-        ImU32 ink = chosen ? IM_COL32_WHITE : Draw::kInk;
+        ImU32 ink = chosen && stacked ? IM_COL32_WHITE : Draw::kInk;
         ImU32 soft = chosen ? IM_COL32(232, 244, 214, 255) : Draw::kSoft;
         float pad = text * 0.6f, left = box.x + pad, right = box.r() - pad;
 
@@ -757,8 +763,7 @@ namespace MCC::Guide {
         bool taken = seat < Split::Seats();
         if (!taken) {
             bool can = Split::SeatsChange();
-            dl->AddRectFilled({box.x, box.y}, {box.r(), box.b()}, IM_COL32(255, 255, 255, 90), radius);
-            Draw::DashedRect(dl, box, radius, IM_COL32(147, 160, 141, 255), 4 * u);
+            Draw::Plate(dl, box, radius, u, false);
             float glyph = std::min(box.h * 0.3f, 100 * u), cy = box.y + box.h * 0.38f;
             Draw::Button(dl, box.x + (box.w - glyph) * 0.5f, cy - glyph * 0.5f, glyph, "A");
             Draw::Text(dl, box.x + box.w * 0.5f, cy + glyph * 0.65f, text * 1.25f, Draw::kInk, "Press A", Draw::Center);
@@ -794,7 +799,7 @@ namespace MCC::Guide {
         float flash = p.flash && now - p.flash < 700 ? 1.0f - (now - p.flash) / 700.0f : 0;
         if (flash > 0)
             dl->AddRect({box.x - 3 * u, box.y - 3 * u}, {box.r() + 3 * u, box.b() + 3 * u},
-                        IM_COL32(127, 190, 30, (int)(255 * flash)), radius + 3 * u, 0, 7 * u);
+                        IM_COL32(255, 255, 255, (int)(255 * flash)), radius + 3 * u, 0, 7 * u);
 
         Box in{box.x + 14 * u, box.y + bar + 8 * u, box.w - 28 * u, box.h - bar - 20 * u};
         std::string name = "Player " + std::to_string(seat + 1);
@@ -808,7 +813,7 @@ namespace MCC::Guide {
             else if (p.hold && Split::HowToLeave(seat) == Split::LeaveRule::MayEndMatch)
                 bottom -= DrawWarning(dl, in.x, bottom, in.w, text * 0.85f, kEndWarning, 0) + 6 * u;
             float top = in.y + line * 1.35f;
-            DrawRows(dl, {in.x, top, in.w, bottom - top}, text, seat, false, in.w < 460 * u, now);
+            DrawRows(dl, {in.x, top, in.w, bottom - top}, text, seat, false, true, now);
             return;
         }
 
@@ -864,10 +869,10 @@ namespace MCC::Guide {
             auto& r = rows[i];
             Box box{page.x, page.y + i * h, page.w, h - 6 * u};
             bool chosen = i == s_row;
-            if (chosen) Draw::Rect(dl, box, r.enabled ? Draw::kGreen : Draw::kSilver, 12 * u);
-            else dl->AddLine({box.x, box.b()}, {box.r(), box.b()}, IM_COL32(195, 202, 191, 255), 2 * u);
-            ImU32 ink = chosen ? IM_COL32_WHITE : r.enabled ? Draw::kInk : IM_COL32(140, 148, 142, 255);
-            ImU32 soft = chosen ? IM_COL32(236, 246, 220, 255) : Draw::kSoft;
+            if (chosen) Draw::Plate(dl, box, 12 * u, u, r.enabled);
+            else Draw::Groove(dl, box.x, box.r(), box.b(), u);
+            ImU32 ink = r.enabled ? Draw::kInk : IM_COL32(45, 51, 48, 140);
+            ImU32 soft = IM_COL32(45, 51, 48, r.enabled ? 215 : 140);
             Draw::Text(dl, box.x + 24 * u, box.y + 10 * u, 34 * u, ink, r.label);
             Draw::Text(dl, box.x + 24 * u, box.y + 52 * u, 26 * u, soft, r.help, Draw::Left, box.w * 0.7f);
             float right = box.r() - 40 * u, mid = box.y + box.h * 0.5f;
@@ -885,8 +890,8 @@ namespace MCC::Guide {
         int fit = std::max(1, (int)(page.h / h)), first = std::clamp(chosen - fit + 1, 0, std::max(0, count - fit));
         for (int i = first; i < std::min(count, first + fit); ++i) {
             Box box{page.x, page.y + (i - first) * h, list, h - 5 * u};
-            if (i == chosen) Draw::Rect(dl, box, Draw::kGreen, 10 * u);
-            else dl->AddLine({box.x, box.b()}, {box.r(), box.b()}, IM_COL32(195, 202, 191, 255), 2 * u);
+            if (i == chosen) Draw::Plate(dl, box, 10 * u, u);
+            else Draw::Groove(dl, box.x, box.r(), box.b(), u);
             float right = box.r() - 14 * u; // who plays with it
             for (int seat = Split::Seats() - 1; seat >= 0; --seat) {
                 if (ms.controllerProfile[seat] != i) continue;
@@ -895,12 +900,12 @@ namespace MCC::Guide {
                 Draw::Text(dl, right - d * 0.5f, box.y + box.h * 0.5f - 15 * u, 26 * u, IM_COL32_WHITE, std::to_string(seat + 1), Draw::Center);
                 right -= d + 6 * u;
             }
-            Draw::Text(dl, box.x + 20 * u, box.y + 10 * u, 32 * u, i == chosen ? IM_COL32_WHITE : Draw::kInk, profiles[i].name,
+            Draw::Text(dl, box.x + 20 * u, box.y + 10 * u, 32 * u, Draw::kInk, profiles[i].name,
                        Draw::Left, right - box.x - 34 * u);
         }
 
         Box sheet{page.x + list + 36 * u, page.y, page.w - list - 36 * u, page.h};
-        dl->AddRectFilled({sheet.x, sheet.y}, {sheet.r(), sheet.b()}, IM_COL32_WHITE, 14 * u);
+        Draw::Plate(dl, sheet, 14 * u, u);
         auto& names = *CGamepadMapping::ButtonNames();
         int actions = Settings::k_profileActionCount, half = (actions + 1) / 2;
         float col = (sheet.w - 60 * u) * 0.5f, line = std::min((sheet.h - 30 * u) / half, 84 * u);
@@ -915,7 +920,7 @@ namespace MCC::Guide {
 
     static void DrawAdvanced(ImDrawList* dl, const Box& page, float u) {
         Box box = page.Inset(page.w * 0.12f, page.h * 0.12f);
-        dl->AddRectFilled({box.x, box.y}, {box.r(), box.b()}, IM_COL32_WHITE, 16 * u);
+        Draw::Plate(dl, box, 16 * u, u);
         float x = box.x + 50 * u, w = box.w - 100 * u, y = box.y + 44 * u;
         y += Draw::Paragraph(dl, x, y, w, 36 * u, Draw::kInk, "Armour pieces, player names, button editing, field of view, spawning and "
                              "developer tools are in the advanced menu.") + 26 * u;
@@ -937,64 +942,89 @@ namespace MCC::Guide {
         return std::string(game >= 0 && game < (int)std::size(kGames) ? kGames[game] : "In a game") + " \xC2\xB7 the game keeps running";
     }
 
+    // The buttons as the dashboard placed them: Y over X at the left of the bottom band, B over A at the right, the
+    // rest in between.
+    struct Buttons { Hint y{}, x{}, b{}, a{}; std::vector<Hint> middle; };
+    static void DrawButtons(ImDrawList* dl, const Box& footer, float size, const Buttons& buttons) {
+        constexpr ImU32 kWhite = IM_COL32(252, 253, 250, 255);
+        float gap = size * 0.2f, lean = size * 0.55f;
+        float upper = footer.y + (footer.h - size * 2.15f) * 0.42f, lower = upper + size * 1.15f;
+        const auto left = [&](const Hint& h, float x, float y) {
+            if (h.buttons) Hints(dl, x, y, size, footer.w * 0.3f, kWhite, {h}, false);
+        };
+        const auto right = [&](const Hint& h, float x, float y) {
+            if (!h.buttons) return;
+            Draw::Button(dl, x - size, y, size, h.buttons);
+            Draw::Engraved(dl, x - size - gap, y + size * 0.1f, size * 0.74f, h.label, Draw::Right);
+        };
+        left(buttons.y, footer.x + lean, upper);
+        left(buttons.x, footer.x, lower);
+        right(buttons.b, footer.r() - lean, upper);
+        right(buttons.a, footer.r(), lower);
+        Hints(dl, footer.x + footer.w * 0.5f, lower, size, footer.w * 0.5f, kWhite, buttons.middle, true);
+    }
+
     static void DrawSeatsScreen(ImDrawList* dl, ULONGLONG now) {
         ImVec2 display = ImGui::GetIO().DisplaySize;
         float u = std::min(display.x / 1920.0f, display.y / 1080.0f);
-        float x0 = (display.x - 1920 * u) * 0.5f, y0 = (display.y - 1080 * u) * 0.5f;
-        float in = Ease(s_opened, now, 260.0f);
-        dl->AddRectFilled({0, 0}, display, IM_COL32(6, 10, 12, (int)(218 * in)));
+        float in = Ease(s_opened, now, 320.0f), spare = (display.x / u - 1920.0f) * 0.5f;
         int start = dl->VtxBuffer.Size;
 
-        float t = Draw::Text(dl, x0 + 120 * u, y0 + 46 * u, 48 * u, IM_COL32_WHITE, "AlphaRing");
-        Draw::Text(dl, x0 + 120 * u + t + 14 * u, y0 + 46 * u, 48 * u, IM_COL32(200, 208, 200, 255), "Guide");
-        Draw::Text(dl, x0 + 1800 * u, y0 + 60 * u, 30 * u, IM_COL32_WHITE, Subtitle(), Draw::Right);
-
-        // the blades: those before the page on its left, those after on its right
         static constexpr const char* kTitles[kPages] = {"Players", "Screen", "Controls", "Advanced"};
-        static const Draw::Gradient* const kFills[kPages] = {&Draw::kGreen, &Draw::kOrange, &Draw::kBlue, &Draw::kSilver};
-        float top = y0 + 124 * u, height = 800 * u, step = 86 * u, wide = 112 * u;
-        Box page{x0 + 60 * u + s_page * step, top, 1800 * u - (kPages - 1) * step, height};
-        for (int i = 0; i < s_page; ++i)
-            Draw::Blade(dl, {x0 + 60 * u + i * step, top, wide, height}, *kFills[i], false, kTitles[i], 33 * u);
-        for (int i = kPages - 1; i > s_page; --i)
-            Draw::Blade(dl, {page.r() + (i - s_page) * step - wide, top, wide, height}, *kFills[i], true, kTitles[i], 33 * u);
-        Draw::Shadow(dl, page, 20 * u, 14 * u);
-        Draw::Rect(dl, page, Draw::kPage, 20 * u);
+        Draw::Blades blades;
+        blades.area = {0, 0, display.x, display.y};
+        blades.tabs = {{"players", &Draw::kGamesGreen}, {"screen", &Draw::kLiveOrange},
+                       {"controls", &Draw::kMediaBlue}, {"advanced", &Draw::kSystemPurple}};
+        blades.open = s_page;
+        blades.before = s_page_before;
+        blades.turn = s_turned > s_opened ? Ease(s_turned, now, 280.0f) : 1.0f;
+        blades.unit = u;
+        blades.left += spare;
+        blades.right += spare;
+        blades.apart = (1 - in) * 260 * u;
+        auto page = Draw::DrawBlades(dl, blades);
 
         int content = dl->VtxBuffer.Size;
-        float hx = page.x + 44 * u;
-        float hw = Draw::Text(dl, hx, page.y + 26 * u, 50 * u, Draw::kTitle, kTitles[s_page]);
+        float hx = page.header.x, base = page.header.y + 52 * u;
+        float hw = Draw::Engraved(dl, hx, base, 50 * u, kTitles[s_page]);
+        float sw = Draw::Engraved(dl, page.header.r(), base + 17 * u, 29 * u, Subtitle(), Draw::Right);
         constexpr const char* kHelp[kPages] = {"Pick up a controller and press A", "For everyone",
                                                "Pick a layout for yourself", ""};
         bool notice = !s_notice.empty() && now - s_notice_at < 4000;
         bool one_team = s_page == PagePlayers && !MCC::IsInGame() && Split::Seats() > 1 && OnOneTeam();
-        Draw::Text(dl, hx + hw + 24 * u, page.y + 44 * u, 30 * u, notice ? IM_COL32(179, 34, 27, 255) : Draw::kSoft,
-                   notice ? s_notice : one_team ? "Everyone is on one team: a team match would end as it starts" : s_page == PagePlayers && MCC::IsInGame() ? "Changes happen straight away"
-                          : s_page == PagePlayers && Split::Seats() >= kMaxSeats ? "Everyone's in" : kHelp[s_page]);
-        Box body{hx, page.y + 110 * u, page.w - 88 * u, page.h - 144 * u};
-        if (s_page == PagePlayers) DrawPlayers(dl, body, u, now);
-        else if (s_page == PageScreen) DrawScreen(dl, body, u);
-        else if (s_page == PageControls) DrawControls(dl, body, u);
-        else DrawAdvanced(dl, body, u);
-        if (s_turned > s_opened) {
-            float turned = Ease(s_turned, now, 200.0f);
-            Draw::Animate(dl, content, (1 - turned) * 60 * u * s_turn_dir, turned);
+        std::string help = notice ? s_notice : one_team ? "Everyone is on one team: a team match would end as it starts"
+                         : s_page != PagePlayers ? kHelp[s_page] : MCC::IsInGame() ? "Changes happen straight away"
+                         : Split::Seats() >= kMaxSeats ? "Everyone's in" : kHelp[s_page];
+        float room = page.header.w - hw - sw - 80 * u;
+        if (notice || one_team) { // on a plate, to stand out
+            float w = std::min(Draw::Width(29 * u, help), room);
+            Draw::Plate(dl, {hx + hw + 24 * u, base + 10 * u, w + 28 * u, 48 * u}, 10 * u, u);
+            Draw::Text(dl, hx + hw + 38 * u, base + 15 * u, 29 * u, IM_COL32(160, 24, 18, 255), help, Draw::Left, room);
+        } else {
+            Draw::Engraved(dl, hx + hw + 26 * u, base + 17 * u, 29 * u, help, Draw::Left, room);
         }
+        if (s_page == PagePlayers) DrawPlayers(dl, page.body, u, now);
+        else if (s_page == PageScreen) DrawScreen(dl, page.body, u);
+        else if (s_page == PageControls) DrawControls(dl, page.body, u);
+        else DrawAdvanced(dl, page.body, u);
 
-        std::vector<Hint> hints;
-        const char* done = MCC::IsInGame() ? "Back to game" : "Done";
+        Buttons buttons;
+        buttons.x = {"LB RB", "Blades"};
         if (s_page == PagePlayers) {
-            hints.push_back({"A", "Join"});
-            if (TeamsOffered()) hints.push_back({"<>", "Switch team"});
-            hints.push_back({"Y", "Your settings"});
-            hints.push_back({"B", "Hold to leave"});
-        } else if (s_page == PageScreen) hints.push_back({"<>", "Change"});
-        else if (s_page == PageControls) hints.push_back({"A", "Use this layout"});
-        else hints.push_back({"A", "Open"});
-        hints.push_back({"LB RB", "Blades"});
-        hints.push_back({"START", done});
-        Hints(dl, x0 + 960 * u, y0 + 968 * u, 46 * u, 1800 * u, IM_COL32_WHITE, hints, true);
-        Draw::Animate(dl, start, (1 - in) * 120 * u, in);
+            buttons.y = {"Y", "Your settings"};
+            buttons.b = {"B", "Hold to leave"};
+            buttons.a = {"A", "Join"};
+            if (TeamsOffered()) buttons.middle.push_back({"<>", "Switch team"});
+        } else {
+            buttons.b = {"B", "Back"};
+            if (s_page == PageScreen) buttons.middle.push_back({"<>", "Change"});
+            else buttons.a = {"A", s_page == PageControls ? "Use this layout" : "Open"};
+        }
+        buttons.middle.push_back({"START", MCC::IsInGame() ? "Back to game" : "Done"});
+        DrawButtons(dl, page.footer, 44 * u, buttons);
+        // what's on the page shows once its blade has nearly settled
+        if (blades.turn < 1) Draw::Animate(dl, content, 0, std::max(0.0f, blades.turn * 2 - 1));
+        Draw::Animate(dl, start, 0, in);
     }
 
     // ---- a player's blade, in their view
@@ -1004,38 +1034,50 @@ namespace MCC::Guide {
         ImVec4 view = Split::PlayerViewRect(seat, Split::Seats()); // x, y, width, height
         // sized for a quarter of a 1080p screen, and scaled with the view: smaller in a 3x3 grid, larger alone
         float s = std::clamp(std::min(view.z / 960.0f, view.w / 540.0f), 0.55f, 1.35f * ImGui::GetIO().DisplaySize.y / 1080.0f);
-        float w = std::min(840 * s, view.z * 0.94f), h = std::min(500 * s, view.w * 0.94f), tab = 62 * s, wide = 82 * s;
-        float x = view.x + view.z * 0.965f - w, y = view.y + (view.w - h) * 0.5f;
+        float w = std::min(900 * s, view.z), h = view.w;
         int start = dl->VtxBuffer.Size;
 
-        int shown[kTabs], count = 0, at = 0;
+        // the whole height of the view, off its top and bottom, against its right side
+        Draw::Blades blades;
+        blades.area = {view.x + view.z - w, view.y, w, h};
+        static const Draw::Skin* const kSkins[kTabs] = {&Draw::kGamesGreen, &Draw::kLiveOrange, &Draw::kMediaBlue};
+        static constexpr const char* kNames[kTabs] = {"settings", "armour", "hud"};
         for (int t = 0; t < kTabs; ++t)
             if (TabShown(t)) {
-                if (t == p.tab) at = count;
-                shown[count++] = t;
+                if (t == p.tab) blades.open = (int)blades.tabs.size();
+                if (t == p.tab_before) blades.before = (int)blades.tabs.size();
+                blades.tabs.push_back({kNames[t], kSkins[t]});
             }
-        static const Draw::Gradient* const kFills[kTabs] = {&Draw::kGreen, &Draw::kOrange, &Draw::kBlue};
-        Box page{x + at * tab, y, w - (count - 1) * tab, h};
-        for (int i = 0; i < at; ++i) Draw::Blade(dl, {x + i * tab, y, wide, h}, *kFills[shown[i]], false, TabName(shown[i]), 27 * s);
-        for (int i = count - 1; i > at; --i)
-            Draw::Blade(dl, {page.r() + (i - at) * tab - wide, y, wide, h}, *kFills[shown[i]], true, TabName(shown[i]), 27 * s);
-        Draw::Shadow(dl, page, 14 * s, 9 * s);
-        Draw::Rect(dl, page, Draw::kPage, 14 * s);
+        blades.turn = p.turned ? Ease(p.turned, now, 240.0f) : 1.0f;
+        blades.unit = s;
+        blades.step = 58;
+        blades.left = 0;
+        blades.right = 24;
+        blades.header = 68 * s / h;
+        blades.footer = 62 * s / h;
+        auto page = Draw::DrawBlades(dl, blades);
 
-        Box in = page.Inset(22 * s, 14 * s);
+        int content = dl->VtxBuffer.Size;
         float title = 36 * s, text = 31 * s, hint = 35 * s;
-        float tw = Draw::Text(dl, in.x + 6 * s, in.y, title, Draw::kTitle, "Player " + std::to_string(seat + 1));
+        const Box& head = page.header;
+        float tw = Draw::Engraved(dl, head.x, head.y + 11 * s, title, "Player " + std::to_string(seat + 1));
         bool notice = !s_notice.empty() && now - s_notice_at < 4000;
-        Draw::Text(dl, in.x + 6 * s + tw + 14 * s, in.y + 9 * s, 25 * s, notice ? IM_COL32(179, 34, 27, 255) : Draw::kSoft,
-                   notice ? s_notice : TabName(p.tab), Draw::Left, in.w - tw - 24 * s);
-        Hints(dl, in.x + 6 * s, in.b() - hint, hint, in.w, Draw::kInk, {{"B", "Close"}, {"LB RB", "Blades"}}, false);
-        float bottom = in.b() - hint - 10 * s, top = in.y + title * 1.35f;
+        if (notice) Draw::Engraved(dl, head.x + tw + 14 * s, head.y + 20 * s, 25 * s, s_notice, Draw::Left, head.w - tw - 14 * s);
+        else Draw::Engraved(dl, head.r(), head.y + 20 * s, 25 * s, TabName(p.tab), Draw::Right);
+        constexpr ImU32 kWhite = IM_COL32(252, 253, 250, 255);
+        float hy = page.footer.y + (page.footer.h - hint) * 0.5f;
+        Hints(dl, page.footer.x, hy, hint, page.footer.w * 0.6f, kWhite, {{"LB RB", "Blades"}}, false);
+        Draw::Button(dl, page.footer.r() - hint, hy, hint, "B");
+        Draw::Engraved(dl, page.footer.r() - hint * 1.2f, hy + hint * 0.1f, hint * 0.74f, "Close", Draw::Right);
+        const Box& in = page.body;
+        float bottom = in.b();
         if (p.warned) bottom -= DrawWarning(dl, in.x, bottom, in.w, text * 0.85f, TeamWarning(seat), p.warned) + 6 * s;
         else if (p.hold && Split::HowToLeave(seat) == Split::LeaveRule::MayEndMatch)
             bottom -= DrawWarning(dl, in.x, bottom, in.w, text * 0.85f, kEndWarning, 0) + 6 * s;
-        DrawRows(dl, {in.x, top, in.w, bottom - top}, text, seat, true, false, now);
+        DrawRows(dl, {in.x, in.y, in.w, bottom - in.y}, text, seat, true, false, now);
+        if (blades.turn < 1) Draw::Animate(dl, content, 0, std::max(0.0f, blades.turn * 2 - 1));
         float open = Ease(p.opened, now, 200.0f);
-        Draw::Animate(dl, start, (1 - open) * 60 * s, open);
+        Draw::Animate(dl, start, (1 - open) * 160 * s, open);
     }
 
     // ---- the prompt

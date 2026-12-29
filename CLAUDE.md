@@ -18,5 +18,6 @@ Building. On 2026-12-29 Robert chose Option A (Seats) with the drop-in prompt, p
 
 - No system installs or system config changes.
 - No suspend, reboot, or shutdown of Bazzite.
-- Do not change the installed `WTSAPI32.dll` unless needed for screenshots (and restore it if so).
+- Leave the latest *working* build of `WTSAPI32.dll` installed after testing (Robert, 2026-12-29; replaces BRIEF.md's "restore the original"). Put his `alpha_ring_menu.bin` back if a test changed it.
+- **Don't push** until Robert says the remote is sorted: the fork is public.
 - Do not touch `~/render`, `org.blender.Blender`, `MC-26.3-Fabric-DH-Complementary`, or `~/dev/couchcraft-dh-spike`.

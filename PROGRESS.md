@@ -1,9 +1,11 @@
 # Progress: testable build (29 Dec 2026)
 
-The new menus work in Halo 3 multiplayer. **The new DLL isn't installed**: I put the original v1.4.0 back after testing.
+The new menus work in Halo 3 multiplayer. **The latest working build is installed** and stays installed (Robert, 29 Dec).
+
+**Nothing is pushed** until Robert has decided what to do about the fork being public.
 
 ## Try it
-With the game closed:
+Start Halo. To install a newer build, with the game closed:
 ```sh
 cd ~/dev/alpharing-fork
 cp build/xwin/WTSAPI32.dll "$HOME/.local/share/Steam/steamapps/common/Halo The Master Chief Collection/MCC/Binaries/Win64/"
@@ -17,6 +19,14 @@ To go back to v1.4.0 and the settings from before: `build/original-backup/restor
 ![Players](docs/guide/players.jpg)
 ![Personal blades](docs/guide/personal-blades.jpg)
 
+![Screen](docs/guide/screen.jpg)
+
+## The look
+Redrawn from captures of the 2005-2008 dashboard (versions 1888 and 5766, videos `tV2bh8AqsEo` and `1P5gTvXct30`):
+blades run off the top and bottom of the screen instead of floating as a card, only the open one is coloured, names sit
+in tabs cut out of the silver, edges bow in toward the page, and the title and buttons have darker bands. Turning sweeps
+the blade across. It's all in `src/mcc/guide/Blades.cpp`. The font is still Segoe UI; the dashboard's was its own.
+
 ## Tested in the real game (Halo 3 custom game, 2 to 4 virtual controllers)
 - Any controller opens the menu, and MCC no longer reacts behind it. A plain Start still pauses.
 - Joining, switching team and leaving, at the menus and mid-match. The match carries on.
@@ -29,7 +39,6 @@ To go back to v1.4.0 and the settings from before: `build/original-backup/restor
 - **Campaign, and every game except Halo 3.** I kept away from campaign so as not to touch checkpoints.
 - Real controllers. Mine were virtual ones going through Steam.
 - Side by side, keyboard and mouse for player 1, HUD changes, and Elite, from the new menus.
-- The last wording change ("Everyone's in" on a full Players screen) was built after the test.
 
 ## Good to know
 - **Drop-in is on by default**, so a solo game now also starts through AlphaRing's split screen when a controller is

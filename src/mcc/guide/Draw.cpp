@@ -74,60 +74,6 @@ namespace MCC::Guide::Draw {
         }
     }
 
-    void DashedRect(ImDrawList* dl, const Box& box, float radius, ImU32 color, float thickness) {
-        float dash = thickness * 3.5f, gap = thickness * 2.5f;
-        const auto line = [&](ImVec2 a, ImVec2 b) {
-            float length = std::hypot(b.x - a.x, b.y - a.y);
-            ImVec2 step((b.x - a.x) / length, (b.y - a.y) / length);
-            for (float at = 0; at < length; at += dash + gap) {
-                float to = std::min(at + dash, length);
-                dl->AddLine({a.x + step.x * at, a.y + step.y * at}, {a.x + step.x * to, a.y + step.y * to}, color, thickness);
-            }
-        };
-        line({box.x + radius, box.y}, {box.r() - radius, box.y});
-        line({box.x + radius, box.b()}, {box.r() - radius, box.b()});
-        line({box.x, box.y + radius}, {box.x, box.b() - radius});
-        line({box.r(), box.y + radius}, {box.r(), box.b() - radius});
-        const auto corner = [&](float x, float y, int from) {
-            dl->PathArcToFast({x, y}, radius, from, from + 3);
-            dl->PathStroke(color, 0, thickness);
-        };
-        corner(box.x + radius, box.y + radius, 6);
-        corner(box.r() - radius, box.y + radius, 9);
-        corner(box.r() - radius, box.b() - radius, 0);
-        corner(box.x + radius, box.b() - radius, 3);
-    }
-
-    void Blade(ImDrawList* dl, const Box& box, const Gradient& fill, bool bowed_right, const char* title, float text) {
-        float half = box.h * 0.5f, bow = std::min(box.w * 0.55f, half);
-        const auto curve = [=](float y) {
-            float d = (y - half) / half;
-            return bow * (1.0f - std::sqrt(std::max(0.0f, 1.0f - d * d * 0.98f)));
-        };
-        const auto left = [=](float y) { return bowed_right ? box.x : box.x + curve(y); };
-        const auto right = [=](float y) { return bowed_right ? box.r() - curve(y) : box.r(); };
-        Fill(dl, box.y, box.b(), fill, left, right, !bowed_right, bowed_right);
-        // gloss: light along the straight side, dark toward the bow
-        constexpr ImU32 kLight = IM_COL32(255, 255, 255, 80), kNone = IM_COL32(255, 255, 255, 0);
-        float x0 = bowed_right ? box.x : box.r() - box.w * 0.45f, x1 = x0 + box.w * 0.45f;
-        dl->AddRectFilledMultiColor({x0, box.y}, {x1, box.b()}, bowed_right ? kLight : kNone, bowed_right ? kNone : kLight,
-                                    bowed_right ? kNone : kLight, bowed_right ? kLight : kNone);
-        const auto& bowed = bowed_right ? std::function<float(float)>(right) : std::function<float(float)>(left);
-        for (int i = 0; i <= 48; ++i) dl->PathLineTo({bowed(box.h * i / 48), box.y + box.h * i / 48});
-        dl->PathStroke(IM_COL32(0, 0, 0, 70), 0, 2.0f);
-
-        // the title, turned to read downward
-        ImVec2 size = Font()->CalcTextSizeA(text, FLT_MAX, 0, title);
-        float cx = box.x + box.w * (bowed_right ? 0.46f : 0.54f), top = box.y + box.h * 0.09f;
-        int start = dl->VtxBuffer.Size;
-        dl->AddText(Font(), text, {2, 2}, IM_COL32(0, 0, 0, 110), title);
-        dl->AddText(Font(), text, {0, 0}, IM_COL32_WHITE, title);
-        for (int i = start; i < dl->VtxBuffer.Size; ++i) {
-            ImVec2 p = dl->VtxBuffer[i].pos;
-            dl->VtxBuffer[i].pos = {cx + size.y * 0.5f - p.y, top + p.x};
-        }
-    }
-
     float Width(float size, const std::string& text) { return Font()->CalcTextSizeA(size, FLT_MAX, 0, text.c_str()).x; }
 
     float Text(ImDrawList* dl, float x, float y, float size, ImU32 color, const std::string& text, Align align, float width) {
