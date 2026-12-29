@@ -6,3 +6,5 @@ vcpkg/
 vcpkg_installed/
 .claude/
 __pycache__/
+# Screenshots of the current UI show the player's gamertag: kept on this machine only
+docs/current-ui/*.jpg

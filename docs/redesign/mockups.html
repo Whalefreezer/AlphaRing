@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>AlphaRing splitscreen UI: mockups</title>
+<style>
+/* Every .screen is a 1920x1080 TV frame. mockups.html?s=ID shows one alone (used to render png/). */
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#15181a;color:#e8ebe6;font-family:"Segoe UI","Noto Sans","Open Sans",sans-serif}
+.gallery{padding:40px;display:grid;gap:48px;justify-content:center}
+.gallery h1{font-weight:400;font-size:36px}
+.gallery h2{font-weight:400;font-size:26px;margin-bottom:12px}
+.wrap{width:1152px;height:648px;overflow:hidden}
+.wrap .screen{transform:scale(.6);transform-origin:0 0}
+body.solo{overflow:hidden}
+.screen{position:relative;width:1920px;height:1080px;overflow:hidden;background:#000 center/cover}
+.dim::before{content:"";position:absolute;inset:0;background:rgba(6,10,12,.8)}
+.screen>*{position:absolute}
+.guide{left:120px;top:44px;font-size:46px;font-weight:300;color:#fff;text-shadow:0 2px 8px #000}
+.guide b{font-weight:600}
+.who{right:120px;top:58px;font-size:30px;color:#fff;text-shadow:0 2px 8px #000}
+
+/* blades */
+.blades{left:60px;top:124px;width:1800px;height:800px;display:flex;filter:drop-shadow(0 18px 40px rgba(0,0,0,.65))}
+.tab{position:relative;width:92px;flex:none;color:#fff;display:flex;align-items:flex-start;justify-content:center;padding-top:74px;
+  box-shadow:inset 0 2px 0 rgba(255,255,255,.55),inset 0 -2px 0 rgba(0,0,0,.3)}
+.tab span{writing-mode:vertical-rl;font-size:32px;letter-spacing:.5px;text-shadow:0 1px 2px rgba(0,0,0,.5)}
+.tab::after{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(90deg,rgba(255,255,255,.38),rgba(255,255,255,0) 38%,rgba(0,0,0,.22))}
+.tab.r{border-radius:0 46px 46px 0/0 50% 50% 0;margin-left:-26px;padding-left:26px;width:112px}
+.tab.l{border-radius:46px 0 0 46px/50% 0 0 50%;margin-right:-26px;padding-right:26px;width:112px}
+.g{background:linear-gradient(#a5cf3c,#5f9a12 45%,#3b6d08)}
+.o{background:linear-gradient(#f9b54a,#e07d10 45%,#a65404)}
+.b{background:linear-gradient(#6fb7e6,#2b78b4 45%,#174f80)}
+.s{background:linear-gradient(#a7b0b8,#6d7983 45%,#475058)}
+.red{background:linear-gradient(#ee6a5c,#c22a22 45%,#83130f)}
+.page{position:relative;z-index:5;flex:1;color:#2d3330;
+  background:radial-gradient(1100px 520px at 105% -5%,rgba(255,255,255,.95),rgba(255,255,255,0) 60%),linear-gradient(#f3f5f0,#dde1da 60%,#c8cec5);
+  border-radius:20px;padding:34px 44px;display:flex;flex-direction:column}
+.page h2{font-size:48px;font-weight:300;color:#4b7a0d}
+.page h2 small{font-size:30px;color:#59615b;margin-left:20px;font-weight:400}
+
+/* controller glyphs */
+.k{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:50%;font-weight:700;font-size:27px;color:#fff;
+  box-shadow:inset 0 3px 4px rgba(255,255,255,.5),inset 0 -4px 6px rgba(0,0,0,.35);vertical-align:middle;flex:none}
+.kA{background:#3f9b1a}.kB{background:#c42b20}.kX{background:#1f62b8}.kY{background:#d99a05}
+.kw{width:auto;border-radius:12px;padding:0 13px;background:#4a5257;font-size:24px}
+.big{width:104px;height:104px;font-size:62px}
+.hints{left:0;right:0;bottom:44px;display:flex;gap:46px;justify-content:center;font-size:32px;color:#fff;text-shadow:0 2px 6px #000}
+.hints span{display:flex;align-items:center;gap:13px}
+
+/* seats (option A) */
+.seats{flex:1;display:grid;grid-template-columns:repeat(4,1fr);gap:22px;margin-top:26px}
+.seats.eight{grid-template-rows:1fr 1fr;gap:18px;margin-top:16px}
+.seat{border-radius:16px;overflow:hidden;background:#fff;display:flex;flex-direction:column;align-items:center;box-shadow:0 3px 0 #a9b0a6,0 6px 16px rgba(0,0,0,.18)}
+.seat .bar{width:100%;height:70px;color:#fff;font-size:34px;display:flex;align-items:center;justify-content:space-between;padding:0 20px;box-shadow:inset 0 2px 0 rgba(255,255,255,.4)}
+.seat .in{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;font-size:30px;text-align:center;padding:12px}
+.seat .nm{font-size:38px}
+.seat .sub{color:#59615b;font-size:28px}
+.seat.open{background:rgba(255,255,255,.35);box-shadow:none;border:4px dashed #93a08d;color:#48514a}
+.eight .bar{height:52px;font-size:30px}.eight .in{gap:4px;padding:4px}.eight .nm{font-size:32px}.eight .big{width:72px;height:72px;font-size:44px}
+.warn{background:#fff4d6;border:3px solid #e0940f;border-radius:12px;padding:12px 14px;font-size:28px;line-height:1.25}
+.t-r{color:#b3221b}.t-b{color:#1f5fa8}
+
+/* list rows (option B) */
+.row{display:flex;align-items:center;justify-content:space-between;font-size:29px;height:62px;padding:0 20px;border-bottom:2px solid #c3cabf}
+.row.sel{background:linear-gradient(#7fb524,#4c8409);color:#fff;border-radius:8px;border-color:transparent}
+.toast{display:flex;align-items:center;gap:18px;padding:0 34px 0 26px;height:84px;font-size:32px;color:#fff;border-radius:42px 0 0 42px;box-shadow:0 8px 24px rgba(0,0,0,.6),inset 0 2px 0 rgba(255,255,255,.5)}
+
+/* team board (option C) */
+.board{left:60px;top:124px;width:1800px;height:800px;display:grid;grid-template-columns:1fr 1fr 1fr;filter:drop-shadow(0 18px 40px rgba(0,0,0,.65))}
+.col{padding:30px 38px;color:#fff;display:flex;flex-direction:column;gap:18px;box-shadow:inset 0 2px 0 rgba(255,255,255,.5)}
+.col h3{font-weight:300;font-size:50px;display:flex;justify-content:space-between;align-items:baseline}
+.col h3 small{font-size:32px}
+.col:first-child{border-radius:60px 0 0 60px/50% 0 0 50%;padding-left:70px}
+.col:last-child{border-radius:0 60px 60px 0/0 50% 50% 0;padding-right:70px}
+.col.mid{background:linear-gradient(#f3f5f0,#dde1da 60%,#c8cec5);color:#2d3330}
+.tok{height:112px;border-radius:56px;background:#fff;color:#2d3330;display:flex;align-items:center;gap:20px;padding:0 26px 0 14px;font-size:34px;box-shadow:0 5px 14px rgba(0,0,0,.35)}
+.tok.sm{height:92px;font-size:31px}
+.tok .n{width:84px;height:84px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:44px;color:#fff;flex:none}
+.tok.sm .n{width:70px;height:70px;font-size:36px}
+.tok.ghost{background:none;border:4px dashed rgba(255,255,255,.6);box-shadow:none;color:#fff;justify-content:center}
+.arr{font-size:40px;color:#4b7a0d;font-weight:700}
+.sp{margin-left:auto}
+
+/* 3x3 */
+.grid9{inset:0;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);gap:4px;background:#000}
+.cell{position:relative;background-position:center;background-size:cover;overflow:hidden}
+.cell>i{position:absolute;left:14px;top:12px;font-style:normal;font-size:28px;padding:2px 14px;border-radius:20px;color:#fff}
+.note{right:30px;bottom:12px;font-size:22px;color:#cfd5cf;text-shadow:0 1px 4px #000}
+</style></head><body><div class="gallery" id="g"></div>
+<script>
+const K=(x,big)=>`<b class="k ${'ABXY'.includes(x)?'k'+x:'kw'} ${big?'big':''}">${x}</b>`;
+const helmet=(c,w=120)=>`<svg width="${w}" viewBox="0 0 120 110"><path d="M60 6C28 6 12 28 12 58l6 28 20 16h44l20-16 6-28C108 28 92 6 60 6Z" fill="${c}" stroke="#2d3330" stroke-width="4"/><path d="M26 46q34-14 68 0l-6 26q-28 10-56 0Z" fill="#e3a51c" stroke="#2d3330" stroke-width="4"/><path d="M46 84h28v12H46z" fill="#2d3330" opacity=".55"/></svg>`;
+const tab=(side,c,t)=>`<div class="tab ${side} ${c}"><span>${t}</span></div>`;
+const hints=a=>`<div class="hints">${a.map(([k,t])=>`<span>${k.split('|').map(x=>K(x)).join('')}${t}</span>`).join('')}</div>`;
+const seat=(n,team,name,helm,sub,small)=>`<div class="seat"><div class="bar ${team=='Red'?'red':'b'}"><span>◄</span><span>${team}</span><span>►</span></div><div class="in">${helmet(helm,small?74:150)}<div class="nm">${name}</div><div class="sub">${sub}</div></div></div>`;
+const open=(t='to join')=>`<div class="seat open"><div class="in">${K('A',1)}<div class="nm">Press A</div><div>${t}</div></div></div>`;
+const tok=(n,c,name,extra='',sm='')=>`<div class="tok ${sm}"><span class="n ${c}">${n}</span>${name}<span class="sp arr">${extra}</span></div>`;
+const S={
+A1:['Option A · Seats: at the menu','menu',1,`
+ <div class="guide"><b>AlphaRing</b> Guide</div><div class="who">2 playing · 2 seats free</div>
+ <div class="blades"><div class="page"><h2>Players<small>Pick up a controller and press A</small></h2>
+ <div class="seats">${seat(1,'Red','Player 1','#c5482f','Ready')}${seat(2,'Blue','Player 2','#3e7fc0','Ready')}${open()}${open()}</div></div>
+ ${tab('r','o','Screen')}${tab('r','b','Controls')}${tab('r','s','Advanced')}</div>
+ ${hints([['A','Join'],['◄ ►','Switch team'],['Y','Armour & controls'],['B','Hold to leave'],['LB|RB','Blades'],['START','Done']])}`],
+A2:['Option A · Seats: mid-match, with the empty-team warning','2p',1,`
+ <div class="guide"><b>AlphaRing</b> Guide</div><div class="who">Halo 3 · Team Slayer · game keeps running</div>
+ <div class="blades"><div class="page"><h2>Players<small>Changes happen straight away</small></h2>
+ <div class="seats">${seat(1,'Red','Player 1','#c5482f','Playing')}
+ <div class="seat"><div class="bar b"><span>◄</span><span>Blue</span><span>►</span></div><div class="in">${helmet('#3e7fc0',110)}<div class="nm">Player 2</div><div class="warn">Blue would be empty and the match would end.<br><b>Press ◄ again</b> to switch anyway.</div></div></div>
+ <div class="seat"><div class="bar s"><span></span><span>No signal</span><span></span></div><div class="in">${helmet('#a9b0a6',110)}<div class="nm">Player 3</div><div class="sub">Controller lost</div><div>${K('A')} on any free<br>controller takes over</div></div></div>${open('to drop in')}</div></div>
+ ${tab('r','o','Screen')}${tab('r','b','Controls')}${tab('r','s','Advanced')}</div>
+ ${hints([['A','Join'],['◄ ►','Switch team'],['Y','Armour & controls'],['B','Hold to leave'],['START','Back to game']])}`],
+B1:['Option B · Personal blade: each player in their own view','3p',0,`
+ <div style="left:1000px;top:562px;width:890px;height:496px;display:flex;filter:drop-shadow(0 10px 24px #000)">
+ <div class="page" style="padding:18px 26px;border-radius:14px"><h2 style="font-size:36px">Player 3<small style="font-size:26px">the others keep playing</small></h2>
+ <div style="margin-top:8px"><div class="row sel"><span>Team</span><span>◄ Red ►</span></div><div class="row"><span>Look speed</span><span>◄ 3 ►</span></div><div class="row"><span>Inverted look</span><span>Off</span></div><div class="row"><span>Button layout</span><span>Default</span></div><div class="row" style="border:0"><span>Leave game</span><span style="display:flex;gap:10px;align-items:center">Hold ${K('X')}</span></div></div>
+ <div style="margin-top:auto;display:flex;gap:30px;font-size:26px;align-items:center">${K('B')} Close ${K('LB')}${K('RB')} Blades</div></div>
+ ${['b','o'].map((c,i)=>`<div class="tab r ${c}" style="padding-top:34px;width:88px"><span style="font-size:28px">${['Armour','Screen'][i]}</span></div>`).join('')}</div>
+ <div class="toast g" style="right:0;top:40px">${K('A')} Controller 4: press A to drop in</div>`],
+C1:['Option C · Team board: move yourself','2p',1,`
+ <div class="guide"><b>AlphaRing</b> Guide</div><div class="who">Push ◄ ► on your own controller to move</div>
+ <div class="board"><div class="col red"><h3>Red<small>1</small></h3>${tok(1,'red','Player 1','►')}<div class="tok ghost">push ◄ to play here</div></div>
+ <div class="col mid"><h3>Bench<small>not playing</small></h3>${tok(3,'s','Controller 3','◄ ►')}${tok(4,'s','Controller 4','◄ ►')}<div style="margin-top:auto;font-size:30px;line-height:1.35">On the bench you’re out of the game and your part of the screen goes to everyone else.</div></div>
+ <div class="col b"><h3>Blue<small>1</small></h3>${tok(2,'b','Player 2','◄')}<div class="tok ghost">push ► to play here</div></div></div>
+ ${hints([['◄ ►','Move: team or bench'],['Y','Armour & controls'],['START','Back to game']])}`],
+A8:['Stretch goal · Option A with 8 seats','menu',1,`
+ <div class="guide"><b>AlphaRing</b> Guide</div><div class="who">6 playing · 2 seats free</div>
+ <div class="blades"><div class="page" style="padding:22px 36px"><h2 style="font-size:40px">Players</h2><div class="seats eight">${[1,2,3,4,5,6].map(n=>seat(n,n%2?'Red':'Blue','Player '+n,n%2?'#c5482f':'#3e7fc0','Ready',1)).join('')}${open()}${open()}</div></div>
+ ${tab('r','o','Screen')}${tab('r','b','Controls')}${tab('r','s','Advanced')}</div>
+ ${hints([['A','Join'],['◄ ►','Switch team'],['Y','Armour & controls'],['B','Hold to leave'],['START','Done']])}<div class="note">Concept only: today’s engine hooks stop at 4 players</div>`],
+B8:['Stretch goal · 3×3: eight views, and the ninth cell runs the lobby','',0,`
+ <div class="grid9">${[1,2,3,4,5,6,7,8].map(n=>`<div class="cell" style="background-image:url(bg/t${(n-1)%5+1}.jpg)"><i class="${n%2?'red':'b'}">${n}</i>${n==5?`<div class="page" style="position:absolute;left:40px;right:40px;top:58px;bottom:14px;padding:10px 20px;border-radius:12px"><div class="row sel" style="height:56px"><span>Team</span><span>◄ Red ►</span></div><div class="row" style="height:56px"><span>Look speed</span><span>◄ 3 ►</span></div><div class="row" style="height:56px"><span>Controls</span><span>Default</span></div><div class="row" style="height:56px;border:0"><span>Leave</span><span>Hold ${K('X')}</span></div></div>`:''}</div>`).join('')}
+ <div class="cell page" style="border-radius:0;padding:18px 28px"><h2 style="font-size:36px">Red 24 · Blue 19</h2><div style="font-size:29px;line-height:1.6;margin-top:6px">8 playing · all seats taken<br>Player 5 is in their menu<br><span style="font-size:24px;color:#59615b">Concept only: engine hooks stop at 4 today</span></div><div style="margin-top:auto;font-size:28px;display:flex;gap:12px;align-items:center">${K('START')}${K('LS')} Guide</div></div></div>`],
+C8:['Stretch goal · Option C with 8 players','2p',1,`
+ <div class="guide"><b>AlphaRing</b> Guide</div><div class="who">Push ◄ ► on your own controller to move</div>
+ <div class="board"><div class="col red"><h3>Red<small>4</small></h3>${[1,3,5,7].map(n=>tok(n,'red','Player '+n,'►','sm')).join('')}</div>
+ <div class="col mid"><h3>Bench<small>not playing</small></h3>${tok(8,'s','Controller 8','◄ ►','sm')}</div>
+ <div class="col b"><h3>Blue<small>3</small></h3>${[2,4,6].map(n=>tok(n,'b','Player '+n,'◄','sm')).join('')}</div></div>
+ ${hints([['◄ ►','Move: team or bench'],['Y','Armour & controls'],['START','Back to game']])}<div class="note">Concept only: today’s engine hooks stop at 4 players</div>`]};
+const mk=id=>{const[t,bg,dim,h]=S[id];return`<section class="screen ${dim?'dim':''}" style="${bg?`background-image:url(bg/${bg}.jpg)`:''}">${h}</section>`};
+const s=new URLSearchParams(location.search).get('s');
+if(s){document.body.className='solo';document.body.innerHTML=mk(s)}
+else document.getElementById('g').innerHTML='<h1>AlphaRing splitscreen UI: mockups</h1>'+Object.keys(S).map(id=>`<div><h2>${S[id][0]}</h2><div class="wrap">${mk(id)}</div></div>`).join('');
+</script></body></html>
