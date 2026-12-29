@@ -1,4 +1,4 @@
-#include "Lab.h"
+#include "Halo3Banks.h"
 
 #ifdef ALPHARING_LAB
 
@@ -73,43 +73,58 @@ namespace Halo3::Entry::LabViews {
         if (lab->extras <= 0) return;
 
         __int64 module = entry_draw.m_target - entry_draw.m_offset;
-        auto own = (unsigned char*)(module + OFFSET_VIEWS);
-        int players = *(int*)(view + 0x27EC), type = *(int*)(view + 0x27F0), user = *(int*)(own + 0x27F4);
-        auto region = (Region*)(module + OFFSET_HALO3_PV_SPLITSCREEN_TABLE) + players * 4;
-        auto cameras = *(unsigned char**)(lab->tls + 0x578) + 0x11C;
+        auto views = (unsigned char*)(module + OFFSET_VIEWS);
+        auto tls = Lab::Banks::GameData(module);
+        int players = *(int*)(view + 0x27EC), type = *(int*)(view + 0x27F0);
+        auto table = (Region*)(module + OFFSET_HALO3_PV_SPLITSCREEN_TABLE) + players * 4;
         long long start = Now();
         s_drawing = true;
-        Region saved = *region;
-        memcpy(s_saved, own, kViewSize);
+
+        // Players five to eight are drawn as users 0 to 3, with their bank in place of the first. This thread's game state
+        // is a copy the game renews each frame, so nothing need be kept but what the views keep themselves (exposure).
+        static Lab::Banks::Bank s_first, s_second;
+        static unsigned char s_view_first[0xDA0], s_view_second[0xDA0];
+        static bool s_has_view = false;
+        bool banked = Lab::Banks::Drawn(s_second);
+        auto kept = *(unsigned char**)(tls + 0x510);
+        if (banked) {
+            Lab::Banks::Save(tls, s_first);
+            memcpy(s_view_first, kept, sizeof(s_view_first));
+            Lab::Banks::Load(tls, s_second);
+            if (s_has_view) memcpy(kept, s_view_second, sizeof(s_view_second));
+        }
         DWORD old;
-        VirtualProtect(region, sizeof(Region), PAGE_READWRITE, &old);
-        for (int i = 0; i < lab->extras && i < Lab::kExtras; ++i) {
-            *region = Cell(players + i);
+        VirtualProtect(table, sizeof(Region) * 4, PAGE_READWRITE, &old);
+        int count = lab->extras < Lab::kExtras ? lab->extras : Lab::kExtras;
+        for (int i = 0; i < count; ++i) {
+            int seat = banked && i < 4 ? i : 0;
+            auto own = views + seat * kViewSize;
+            Region saved = table[seat];
+            memcpy(s_saved, own, kViewSize);
+            table[seat] = Cell(players + i);
             float camera[0x3D0 / 4];
-            memcpy(camera, cameras, sizeof(camera));
-            // position at 0, forward at 10, up at 13
-            if (i < 4 && Lab::g_bodies[i].here) {
-                auto& body = Lab::g_bodies[i];
-                float cp = cosf(body.pitch), sp = sinf(body.pitch), cy = cosf(body.yaw), sy = sinf(body.yaw);
-                memcpy(camera, body.eye, 12);
-                camera[10] = cy * cp, camera[11] = sy * cp, camera[12] = sp;
-                camera[13] = -cy * sp, camera[14] = -sy * sp, camera[15] = cp;
-                for (int k = 0; k < 3; ++k) camera[k] -= camera[10 + k] * lab->back;
-            } else if (!lab->same) {
+            memcpy(camera, *(unsigned char**)(tls + 0x578) + 0x11C + seat * 0x3D0, sizeof(camera) - 0x11C);
+            if (!lab->same && !(banked && Lab::g_bodies[seat].here)) { // position at 0, forward at 10, up at 13
                 float a = lab->yaw * (i + 1), c = cosf(a), s = sinf(a);
                 for (int v : {10, 13}) {
                     float x = camera[v], y = camera[v + 1];
                     camera[v] = x * c - y * s, camera[v + 1] = x * s + y * c;
                 }
-                for (int k = 0; k < 3; ++k) camera[k] -= camera[10 + k] * lab->back;
             }
-            ((void (*)(void*, int, int, int, int, void*))(module + OFFSET_HALO3_PF_VIEW_SETUP))(own, 0, players, type, user, camera);
-            own[0x2814] = i + 1 == lab->extras || i + 1 == Lab::kExtras;
-            view_prepare(own, 0);
+            for (int k = 0; k < 3; ++k) camera[k] -= camera[10 + k] * lab->back;
+            ((void (*)(void*, int, int, int, int, void*))(module + OFFSET_HALO3_PF_VIEW_SETUP))(own, seat, players, type, seat, camera);
+            own[0x2814] = i + 1 == count;
+            view_prepare(own, seat);
             ((view_draw_t)entry_draw.m_pOriginal)(own);
+            memcpy(own, s_saved, kViewSize);
+            table[seat] = saved;
         }
-        memcpy(own, s_saved, kViewSize);
-        *region = saved;
+        if (banked) {
+            memcpy(s_view_second, kept, sizeof(s_view_second)), s_has_view = true;
+            memcpy(kept, s_view_first, sizeof(s_view_first));
+            Lab::Banks::Load(tls, s_first);
+        }
+        lab->log[10] = GetCurrentThreadId();
         s_drawing = false;
         lab->extra_ticks = Now() - start;
     }

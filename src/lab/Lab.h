@@ -37,12 +37,7 @@ namespace Lab {
         unsigned char action[16][0x88];
     };
 
-    // A player beyond the four seats: where they look, and where their eyes are.
-    struct Body {
-        bool here;
-        float yaw, pitch;
-        float eye[3];
-    };
+    struct Body { bool here; }; // a player beyond the four seats
     extern Body g_bodies[4];
 
     Shared* Get(); // null without the file
