@@ -3,6 +3,7 @@
 
 #include "mcc/module/entry/PreservingThunk.h"
 #include "mcc/splitscreen/LeftRight.h"
+#include "lab/Lab.h"
 
 namespace Halo3::Entry::Splitscreen {
     namespace LeftRight = MCC::Splitscreen::LeftRight;
@@ -24,6 +25,12 @@ namespace Halo3::Entry::Splitscreen {
     }
 
     Halo3Entry(entry_bars, OFFSET_HALO3_PF_DRAW_SPLITSCREEN_BARS, void, draw_bars) {
+#ifdef ALPHARING_LAB
+        __int64 module = entry_bars.m_target - entry_bars.m_offset;
+        if (Lab::PaintGrid((void (*)(short*, unsigned))(module + OFFSET_HALO3_PF_FILL_RECT),
+                           *(short*)(module + OFFSET_HALO3_PV_SCREEN_SIZE), *(short*)(module + OFFSET_HALO3_PV_SCREEN_SIZE + 4)))
+            return;
+#endif
         if (!LeftRight::PaintDividers(kGame, entry_bars.m_target - entry_bars.m_offset))
             ((draw_bars_t)entry_bars.m_pOriginal)();
     }

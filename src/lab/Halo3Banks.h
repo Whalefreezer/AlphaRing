@@ -34,8 +34,8 @@ namespace Lab::Banks {
     void Save(unsigned char* tls, Bank& bank);
     void Load(unsigned char* tls, const Bank& bank);
 
-    // The second bank as of the last finished frame, for the thread that draws. False before there is one.
-    bool Drawn(Bank& bank);
+    // For the thread that draws: the second bank that belongs to the state it is drawing. False if there is none.
+    bool Drawn(unsigned char* tls, Bank& bank);
 }
 
 #endif

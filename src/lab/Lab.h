@@ -3,7 +3,8 @@
 // Experiments toward more than four players (docs/EIGHT_PLAYERS.md). Compiled in only with -DALPHARING_LAB=ON; a
 // normal build has none of it. A file shared with a script outside the game (ALPHARING_LAB names it, else
 // alpha_ring_lab.bin beside the DLL) stands in for the controllers, so nothing has to be plugged in, and holds the
-// switches and the measurements.
+// switches and the measurements. Without the file it is for trying by hand, in a Halo 3 match: LB+RB and D-pad up adds
+// a player beyond the seats, LB+RB and D-pad right moves the controller on to the next player.
 #ifdef ALPHARING_LAB
 
 #include <Windows.h>
@@ -18,13 +19,15 @@ namespace Lab {
         XINPUT_GAMEPAD pad[kPads];
         // +0xC8: switches
         int extras;              // views drawn beyond the game's own
-        int grid;                // 1: views on a 3x3 grid
+        int grid;                // views on a grid this many wide (1: 3)
         int same;                // 1: extra views use player 1's camera unchanged
-        int flags;
+        int flags;               // 1: the file's controllers act like real ones, as when trying by hand
         float yaw;               // between extra cameras, radians
         float back;              // how far they are pulled back
         int bodies;              // players to have beyond the game's four seats
-        int spare[9];
+        int seats;               // views of the game's own
+        unsigned seen;           // tick count when a frame was last drawn
+        int spare[7];
         // +0x108: measurements
         long long frames;        // drawn
         long long ticks;         // of the last frame, start to start
@@ -40,8 +43,17 @@ namespace Lab {
     struct Body { bool here; }; // a player beyond the four seats
     extern Body g_bodies[4];
 
-    Shared* Get(); // null without the file
+    Shared* Get();
+    bool ByHand();
+    void NewMatch();
 
+    inline int Columns(const Shared& lab) { return lab.grid == 1 ? 3 : lab.grid; }
+
+    // In place of the game's own dividers, while there is a grid. fill: void (short {top, left, bottom, right}[4], argb)
+    bool PaintGrid(void (*fill)(short*, unsigned), int width, int height);
+
+    using GetState_t = DWORD(WINAPI*)(DWORD, XINPUT_STATE*);
+    void SetReal(GetState_t get_state);
     DWORD WINAPI GetState(DWORD pad, XINPUT_STATE* state) noexcept;
 }
 

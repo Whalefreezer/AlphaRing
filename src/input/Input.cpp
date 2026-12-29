@@ -124,7 +124,8 @@ namespace AlphaRing::Input {
         }
 
 #ifdef ALPHARING_LAB
-        if (Lab::Get()) g_pXInputGetState = Lab::GetState; // no real controller
+        Lab::SetReal(g_pXInputGetState);
+        g_pXInputGetState = Lab::GetState;
 #endif
 
         g_menuConfig = MenuConfig::load();

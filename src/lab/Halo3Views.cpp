@@ -19,11 +19,11 @@ namespace Halo3::Entry::LabViews {
     static bool s_drawing = false;
     alignas(16) static unsigned char s_saved[kViewSize];
     static Region s_table[16];
-    static bool s_patched = false;
+    static int s_columns = 0; // the table's, once it isn't the game's own
 
-    static Region Cell(int index) {
-        float x = (float)(index % 3), y = (float)(index / 3);
-        return {x / 3, y / 3, (x + 1) / 3, (y + 1) / 3, 3};
+    static Region Cell(int index, int columns) {
+        float n = (float)columns, x = (float)(index % columns), y = (float)(index / columns);
+        return {x / n, y / n, (x + 1) / n, (y + 1) / n, 3};
     }
 
     static long long Now() { LARGE_INTEGER t; QueryPerformanceCounter(&t); return t.QuadPart; }
@@ -44,15 +44,13 @@ namespace Halo3::Entry::LabViews {
 
             auto table = (Region*)(module + OFFSET_HALO3_PV_SPLITSCREEN_TABLE);
             DWORD old;
-            if ((lab->grid != 0) != s_patched && VirtualProtect(table, sizeof(Region) * 20, PAGE_READWRITE, &old)) {
-                if (!s_patched) {
-                    memcpy(s_table, table + 4, sizeof(s_table));
-                    for (int players = 1; players <= 4; ++players)
-                        for (int slot = 0; slot < players; ++slot) table[players * 4 + slot] = Cell(slot);
-                } else {
-                    memcpy(table + 4, s_table, sizeof(s_table));
-                }
-                s_patched = !s_patched;
+            int columns = Lab::Columns(*lab);
+            if (columns != s_columns && VirtualProtect(table, sizeof(Region) * 20, PAGE_READWRITE, &old)) {
+                if (!s_columns) memcpy(s_table, table + 4, sizeof(s_table));
+                if (!columns) memcpy(table + 4, s_table, sizeof(s_table));
+                else for (int players = 1; players <= 4; ++players)
+                    for (int slot = 0; slot < players; ++slot) table[players * 4 + slot] = Cell(slot, columns);
+                s_columns = columns;
             }
         }
         return result;
@@ -70,6 +68,7 @@ namespace Halo3::Entry::LabViews {
         ((view_draw_t)entry_draw.m_pOriginal)(view);
         if (s_drawing || !lab || *(int*)(view + 0x27E8) + 1 != *(int*)(view + 0x27EC)) return;
         ++lab->frames;
+        lab->seats = *(int*)(view + 0x27EC), lab->seen = GetTickCount();
         if (lab->extras <= 0) return;
 
         __int64 module = entry_draw.m_target - entry_draw.m_offset;
@@ -85,7 +84,8 @@ namespace Halo3::Entry::LabViews {
         static Lab::Banks::Bank s_first, s_second;
         static unsigned char s_view_first[0xDA0], s_view_second[0xDA0];
         static bool s_has_view = false;
-        bool banked = Lab::Banks::Drawn(s_second);
+        bool banked = Lab::Banks::Drawn(tls, s_second);
+        ++lab->log[banked ? 11 : 12];
         auto kept = *(unsigned char**)(tls + 0x510);
         if (banked) {
             Lab::Banks::Save(tls, s_first);
@@ -101,7 +101,7 @@ namespace Halo3::Entry::LabViews {
             auto own = views + seat * kViewSize;
             Region saved = table[seat];
             memcpy(s_saved, own, kViewSize);
-            table[seat] = Cell(players + i);
+            table[seat] = Cell(players + i, s_columns ? s_columns : 3);
             float camera[0x3D0 / 4];
             memcpy(camera, *(unsigned char**)(tls + 0x578) + 0x11C + seat * 0x3D0, sizeof(camera) - 0x11C);
             if (!lab->same && !(banked && Lab::g_bodies[seat].here)) { // position at 0, forward at 10, up at 13

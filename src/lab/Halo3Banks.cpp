@@ -31,20 +31,30 @@ namespace Lab::Banks {
         for (auto& block : kBlocks) memcpy(*(unsigned char**)(tls + block.slot) + block.from, at, block.size), at += block.size;
     }
 
+    // The game hands its state to the thread that draws by copying it, once a frame. A bank must be drawn with the very
+    // state it belongs to: arms holding a weapon that is gone crash the game. So each has a tag that goes along in the
+    // copy, where the seats of the sixteenth player are (who never exists here).
+    static constexpr int kTag = 0xD8 + 15, kKept = 8;
     static std::mutex s_mutex;
-    static Bank s_drawn;
-    static bool s_has_drawn = false;
+    static Bank s_kept[kKept];
+    static unsigned char s_tags[kKept];
 
-    bool Drawn(Bank& bank) {
+    bool Drawn(unsigned char* tls, Bank& bank) {
+        unsigned char tag = (*(unsigned char**)(tls + kBlocks[0].slot))[kTag];
         std::lock_guard<std::mutex> lock(s_mutex);
-        if (s_has_drawn) memcpy(&bank, &s_drawn, sizeof(bank));
-        return s_has_drawn;
+        if (!tag || s_tags[tag % kKept] != tag) return false;
+        memcpy(&bank, &s_kept[tag % kKept], sizeof(bank));
+        return true;
     }
 
-    static void Publish(const Bank* bank) {
+    static void Publish(unsigned char* tls, const Bank* bank) {
+        static unsigned char s_tag = 0;
+        auto& tag = (*(unsigned char**)(tls + kBlocks[0].slot))[kTag];
+        if (!bank) { tag = 0; return; }
+        if (!++s_tag) ++s_tag;
         std::lock_guard<std::mutex> lock(s_mutex);
-        if (bank) memcpy(&s_drawn, bank, sizeof(s_drawn));
-        s_has_drawn = bank != nullptr;
+        memcpy(&s_kept[s_tag % kKept], bank, sizeof(*bank));
+        s_tags[s_tag % kKept] = tag = s_tag;
     }
 }
 
@@ -67,7 +77,7 @@ namespace Halo3::Entry::LabBanks {
     constexpr int kPlayerSize = 0x2F8, kActionSize = 0x88, kOptionsSize = 0xB8;
 
     static Bank s_first, s_second, s_fresh;     // players 1-4 while swapped out; 5-8; and as a match begins, for the second
-    static bool s_has_fresh = false, s_on = false;
+    static bool s_has_fresh = false, s_on = false, s_new = false;
     static unsigned char s_action[kSeats][kActionSize];
     static bool s_has_action[kSeats];
     static float s_dt = 0;
@@ -83,14 +93,16 @@ namespace Halo3::Entry::LabBanks {
 
     static unsigned char* Players(unsigned char* tls) { return *(unsigned char**)(*(unsigned char**)(tls + 0x10) + 0x48); }
 
-    // Who sits in the second bank's seats. The mapping block comes first in a bank.
+    // Who sits in the second bank's seats. The mapping block comes first in a bank. Asked before every use of the bank:
+    // another match may have begun, or a map be loading, since the last tick.
     static void Seat(unsigned char* tls) {
         auto map = s_second.data;
+        s_on = false;
         auto players = Players(tls);
+        if (!players) return;
         memset(map, 0xFF, 0xE8);
         *(int*)map = 0, *(int*)(map + 0xB4) = 0;
         memset(map + 0xD8, 0, 0x10);
-        s_on = false;
         for (int u = 0; u < kSeats; ++u) {
             int index = kSeats + u;
             auto player = players + index * kPlayerSize;
@@ -101,9 +113,10 @@ namespace Halo3::Entry::LabBanks {
             *(int*)(map + 0x14 + u * 4) = *(int*)(map + 0xC8 + u * 4) = unit;
             *(int*)(map + 0x34 + index * 4) = *(int*)(map + 0x74 + index * 4) = u;
             map[0xD8 + index] = 1 << u;
-            ++*(short*)map, ++*(short*)(map + 2), ++*(short*)(map + 0xB4);
+            ++*(short*)map, ++*(short*)(map + 2);
             s_on = true;
         }
+        if (s_on) *(short*)(map + 0xB4) = kSeats; // views: with four the HUD is laid out for a quarter, the shape of a cell
     }
 
     // The game's own form of a controller's state.
@@ -130,7 +143,9 @@ namespace Halo3::Entry::LabBanks {
         auto lab = Lab::Get();
         __int64 module = entry_control.m_target - entry_control.m_offset;
         auto tls = GameData(module);
-        if (!lab || !s_on || !tls) return;
+        if (!lab || !tls) return;
+        Seat(tls);
+        if (!s_on) return;
         WithSecond(tls, [&] {
             auto input = (unsigned char*)(module + kInput);
             unsigned char first[sizeof(s_input)], flags[4];
@@ -174,6 +189,9 @@ namespace Halo3::Entry::LabBanks {
             Save(tls, s_fresh), s_has_fresh = true;
             memcpy(&s_second, &s_fresh, sizeof(s_second));
             lab->log[4] = time, ++lab->log[5];
+            if (!s_new) Lab::NewMatch(), s_new = true;
+        } else {
+            s_new = false;
         }
 
         auto players = Players(tls);
@@ -182,14 +200,17 @@ namespace Halo3::Entry::LabBanks {
             int index = kSeats + u;
             auto player = players + index * kPlayerSize;
             if (*(short*)player) continue;
-            // player 2's options (their armor, no gamertag) with a name and an id of their own, on no known machine
+            // player 2's options (their armor, no gamertag), or player 1's, with a name and an id of their own, on no
+            // known machine
             unsigned char mine[kOptionsSize];
-            memcpy(mine, options + kOptionsSize, kOptionsSize);
+            memcpy(mine, options + (*(short*)(players + kPlayerSize) ? kOptionsSize : 0), kOptionsSize);
             *(short*)(mine + 2) = -1; // no local user, no controller
             *(int*)(mine + 4) = -1;
             memset(mine + 8, 0, 6);
             *(long long*)(mine + 0x10) += 0x100 + u;
-            for (int at : {0x18, 0x90}) ((wchar_t*)(mine + at))[7] = L'5' + u; // "Player 2"
+            wchar_t name[] = L"Player 5";
+            name[7] += u;
+            for (int at : {0x18, 0x90}) memcpy(mine + at, name, sizeof(name));
             lab->log[0] = ((int (*)(int, void*, bool))(module + kPlayerNew))(index, mine, true), ++lab->log[1];
             // present: the simulation drops players whose machine it doesn't know. No machine index: no seat.
             if (*(short*)player) memcpy(player + 0x14, players + 0x14, 6);
@@ -227,8 +248,9 @@ namespace Halo3::Entry::LabBanks {
         ((tick_effects_t)entry_tick.m_pOriginal)();
         __int64 module = entry_tick.m_target - entry_tick.m_offset;
         auto tls = GameData(module);
-        if (!s_on || !tls) return;
+        if (!tls) return;
         Seat(tls);
+        if (!s_on) return;
         WithSecond(tls, [&] {
             auto map = *(unsigned char**)(tls + 0x110);
             for (int u = 0; u < kSeats; ++u)
@@ -244,7 +266,9 @@ namespace Halo3::Entry::LabBanks {
         char was = *dirty;
         ((frame_fp_t)entry_frame.m_pOriginal)();
         auto tls = GameData(module);
-        if (!s_on || !tls) return Publish(nullptr);
+        if (!tls) return;
+        Seat(tls);
+        if (!s_on) return Publish(tls, nullptr);
         LARGE_INTEGER a, b;
         QueryPerformanceCounter(&a);
         WithSecond(tls, [&] {
@@ -259,7 +283,7 @@ namespace Halo3::Entry::LabBanks {
             *dirty = was;
             ((frame_fp_t)entry_frame.m_pOriginal)();
         });
-        Publish(&s_second);
+        Publish(tls, &s_second);
         QueryPerformanceCounter(&b);
         if (auto lab = Lab::Get()) lab->log[7] = b.QuadPart - a.QuadPart;
     }
