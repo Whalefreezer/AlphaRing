@@ -19,7 +19,7 @@ A Splitscreen Mod for Halo the Master Chief Collection
 * Per-player HUD: size, area, element positions and colour
 * Spawn menus: vehicles, weapons and AI in front of any player, a menu per player on the D-pad
 * Players window and hot join: join with A, also in the middle of a mission (experimental)
-* "Xbox 360" Menu (controller-friendly, toggled with F4/Left Stick Click + Start)
+* Players screen and personal blades, in the look of the Xbox 360 (any controller: Start + Left Stick Click, or F4)
 * Advanced Menu (for greater customization, toggled with F1)
 * Camera Tool (H3)
 * Object Browser (H3)
@@ -63,7 +63,7 @@ Works with **any Proton version** (Proton 9.0, Proton Experimental, Proton GE, e
 > **Note:** Tested on Batocera Linux with the unofficial Batocera add-ons Steam client.
 
 ### Usage
-"Xbox 360" Menu: `F4` or `Controller Start` + `Left Stick Click`. Advanced Menu: `F1` or `Controller Start` + `Right Stick Click`. Both can be changed in `alpha_ring_menu.cfg`.
+Players screen: `F4`, or `Controller Start` + `Left Stick Click` on any controller (in a game that opens your own settings instead). Advanced Menu: `F1` or `Controller Start` + `Right Stick Click`. Both can be changed in `alpha_ring_menu.cfg`.
 
 To navigate the Advanced Menu using Controller use the `Right Stick` to move the mouse and `RB` to click.
 
@@ -134,24 +134,18 @@ Spawn vehicles, weapons, equipment and AI characters in front of any player. Cha
   - Spawned allies fight but don't follow you.
   - The game keeps running while a menu is open.
 
-### Players Window and Hot Join (experimental)
-- **Players window:** Advanced Menu → **Players**. It shows a card per player with their controller (or keyboard and mouse for player 1). While it's open, every controller answers in it directly:
-  - At MCC's menus, **A** on a controller nobody plays with adds a player with it, and **B** on a player's controller takes that player out. The players after them move up a slot, each keeping their controller.
-  - **Y** on a player's controller, or the button on their card, switches them between Spartan and Elite, from the next game, in Halo 2, Halo 3 and Reach. It's offered in split screen for player 1, and for players 2-4 unless *Use player1's profile* is on.
-  - In a game, it shows who's playing, with the controllers they have now. Players join there only with hot join.
-- **The same players everywhere:** a join or a leave changes the players and controllers in the shared menu settings, so the "Xbox 360" Menu and the Advanced Menu show it, a game start applies it, and the next time a menu saves, it's written.
-- **Hot join:** the **Hot join (experimental)** checkbox at the bottom of the Players window. Then, in a mission, a controller nobody is playing with presses **A** to join, with or without the menu open, and the new player comes in beside a teammate. Works in Halo CE, Halo 2, Halo 3, ODST, Reach and Halo 4. The press a player joins with doesn't reach the game until it's let go.
-  - Halo 3, ODST, Reach and Halo 4 take the new player the way they take a controller signing in.
-  - Halo 2 brings them in through its co-op respawn. Legendary and the Iron skull turn that off, so there they come in at a starting place.
-  - Halo CE puts them on a spot a teammate just walked through. If there's none yet (at a mission's start, say), they come in at a starting place and are moved beside a teammate if such a spot turns up within 10 seconds.
-  - In Halo CE and Halo 2, going back to a checkpoint saved before a player joined brings them back the same way, not at the mission's start.
-  - Leaving in the middle of a mission works only in Halo CE: the last player who joined presses **B** with the Players window open. The other games end the mission when a player signs out, so players leave at MCC's menus.
-  - Halo CE and Halo 2 take the choice as a mission starts, so in their games it's changed at MCC's menus (the checkbox is greyed out in their games). Until such a game ends, the player count changes only by joining and leaving: the "Xbox 360" Menu's count and the Advanced Menu's -/+ are held.
-- **One at a time:** while the "Xbox 360" Menu is open, the Players window isn't drawn and hot join doesn't listen. The same goes while the Splitscreen window's **Bind** is waiting for a controller.
-- **Not saved:** the Players window writes no file of its own. The hot join choice and each player's species last until MCC closes.
-- **Known limits:**
-  - Made for campaigns and not tried in multiplayer.
-  - A player who joins in the middle of a mission doesn't get their team setting until the next game start.
+### Players Screen, Personal Blades and Drop-In
+![The Players screen](docs/guide/players.jpg)
+![Two players in their own settings, mid-match](docs/guide/personal-blades.jpg)
+
+- **Players screen:** everyone's seat side by side. Each controller answers for its own player only: **A** joins, **left / right** switches team, **Y** opens your settings, **hold B** leaves. **LB / RB** turn to Screen (side by side, black bars, drop-in...), Controls (what each button layout does) and Advanced.
+- **Personal blade:** in a game, **Start + Left Stick Click** opens your own settings in your own view while the others play on: team, look speed, inversion, buttons, colours, Spartan or Elite, HUD. Changes apply right away.
+- **Drop-in:** in a game a controller nobody is playing with is offered to join: press a button to see the prompt, then **A**. If a player's controller is lost, a free one can take over the same way. Turn it off on the Screen blade.
+  - Halo CE and Halo 2 take the drop-in choice as a mission starts, so change it at MCC's menus.
+  - The new player comes in beside a teammate.
+- **Leaving during a game:** in Halo CE missions only the last player can. Halo 2 missions keep their players. The other games may end for everyone, and the menu says so. When someone in the middle leaves, everyone after them moves up a seat and keeps their own settings.
+- **Teams:** switching isn't offered in a Halo 4 or Halo 2 Anniversary game, where it can drop you from the match. The menu warns before a switch that would empty a team, which ends team matches.
+- The Advanced Menu's **Players** window still works too.
 
 ### Ready for MCC Updates
 - AlphaRing carries byte patterns for the addresses it uses. On MCC 1.3528 nothing changes and nothing is searched.

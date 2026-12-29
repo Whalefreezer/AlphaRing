@@ -6,12 +6,13 @@ Fork of [megabitt01/AlphaRing](https://github.com/megabitt01/AlphaRing) for Halo
 
 ## Current Phase
 
-Research, screenshots, and UI redesign proposals **only** — no big implementation yet.
+Building. On 2026-12-29 Robert chose Option A (Seats) with the drop-in prompt, plus Option B's personal blade in games
+(`docs/redesign/README.md`). **State, how to build and what's untested: [`PROGRESS.md`](PROGRESS.md).**
 
-- Save current-UI screenshots and notes under `docs/current-ui/`.
-- If you need Robert to press controller buttons at the TV to capture screenshots, write the request plainly in `NEEDS_ROBERT.md` at the repo root and stop there.
-- Keep the **Xbox Blades** aesthetic; everything else about how players manage splitscreen is open for a complete redo.
-- Commit your work to `master-chief` as you go.
+- The code is in `src/mcc/guide`. Don't bake in 4 players: use `kMaxSeats` (`src/mcc/splitscreen/Views.h`).
+- Never commit or push screenshots showing Robert's gamertag (MCC's menus show it top right; so do some in-game messages).
+- If you need Robert at the TV, write the request plainly in `NEEDS_ROBERT.md` at the repo root and stop there.
+- Keep the **Xbox Blades** aesthetic. Commit your work to `master-chief` as you go.
 
 ## Guardrails
 

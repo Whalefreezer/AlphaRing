@@ -41,6 +41,8 @@ static DWORD WINAPI XInputGetStateDetour(DWORD dwUserIndex, XINPUT_STATE* pState
 namespace AlphaRing::Input {
     bool XboxMenuOpen() { return MCC::Guide::SeatsOpen(); }
 
+    static std::atomic<unsigned> g_menu_pads{0}; // pads the guide had, still holding what they pressed there
+
     // Start opens MCC's own menus the moment it's down, and it lands before the stick click of the menu combo. So a
     // Start that may become a combo is kept back for a moment: a combo keeps all of it, a tap is handed on as it's let
     // go, and a Start held on its own goes through late.
@@ -65,7 +67,9 @@ namespace AlphaRing::Input {
         bool start = gamepad.wButtons & kStart;
         AcquireSRWLockExclusive(&s_lock);
         auto& state = s_pads[pad];
-        if (complete && state.phase != Passing) {
+        // a Start the guide acted on (closing it) is the guide's too
+        bool taken = MCC::Guide::HasPad(pad) || (g_menu_pads & (1u << pad));
+        if ((complete && state.phase != Passing) || (taken && start)) {
             state.phase = Combo;
         } else if (state.phase == Combo) {
             if (!(gamepad.wButtons & combos)) state.phase = Idle;
@@ -83,7 +87,6 @@ namespace AlphaRing::Input {
         ReleaseSRWLockExclusive(&s_lock);
     }
 
-    static std::atomic<unsigned> g_menu_pads{0}; // pads the guide had, still holding what they pressed there
 
     bool PadTakenByMenu(DWORD pad, const XINPUT_GAMEPAD& gamepad) {
         if (pad >= 4) return false;

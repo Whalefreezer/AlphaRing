@@ -497,6 +497,7 @@ namespace MCC::Guide {
 
     // The first seat whose controller has been gone for a moment, or -1.
     static int LostSeat(ULONGLONG now) {
+        if (!MCC::IsInGame()) return -1;
         for (int seat = 0; seat < Split::Seats(); ++seat) {
             int pad = Split::SeatPad(seat);
             if (pad >= 0 && pad < kMaxPads && !s_pads[pad].connected && s_pads[pad].lost_at &&
@@ -598,9 +599,11 @@ namespace MCC::Guide {
     }
 
     bool Visible() {
+        std::lock_guard lock(Settings::Mutex());
         if (s_open || s_blades) return true;
         auto now = GetTickCount64();
         for (auto at : s_prompt) if (at) return true;
+        if (LostSeat(now) >= 0) return true;
         return s_dropped_seat >= 0 && now - s_drop_in < 4000;
     }
 
@@ -655,8 +658,8 @@ namespace MCC::Guide {
         if (chosen) Draw::Rect(dl, box, Draw::kGreen, text * 0.3f);
         else dl->AddLine({box.x, box.b()}, {box.r(), box.b()}, IM_COL32(195, 202, 191, 255), 1.5f);
         if (row.id == RowId::Leave && hold > 0)
-            dl->AddRectFilled({box.x, box.y}, {box.x + box.w * hold, box.b()}, IM_COL32(196, 43, 32, 200), text * 0.3f);
-        ImU32 ink = chosen || (row.id == RowId::Leave && hold > 0.5f) ? IM_COL32_WHITE : Draw::kInk;
+            dl->AddRectFilled({box.x, box.y}, {box.x + box.w * hold, box.b()}, IM_COL32(226, 96, 84, 255), text * 0.3f);
+        ImU32 ink = chosen ? IM_COL32_WHITE : Draw::kInk;
         ImU32 soft = chosen ? IM_COL32(232, 244, 214, 255) : Draw::kSoft;
         float pad = text * 0.6f, left = box.x + pad, right = box.r() - pad;
 
@@ -750,7 +753,7 @@ namespace MCC::Guide {
 
     static void DrawSeat(ImDrawList* dl, const Box& box, int seat, float u, ULONGLONG now) {
         auto& ms = Settings::State();
-        float radius = 16 * u, text = std::clamp(box.w * 0.085f, 22 * u, 30 * u);
+        float radius = 16 * u, text = std::clamp(box.w * 0.092f, 22 * u, 33 * u);
         bool taken = seat < Split::Seats();
         if (!taken) {
             bool can = Split::SeatsChange();
@@ -805,7 +808,7 @@ namespace MCC::Guide {
             else if (p.hold && Split::HowToLeave(seat) == Split::LeaveRule::MayEndMatch)
                 bottom -= DrawWarning(dl, in.x, bottom, in.w, text * 0.85f, kEndWarning, 0) + 6 * u;
             float top = in.y + line * 1.35f;
-            DrawRows(dl, {in.x, top, in.w, bottom - top}, std::min(text, 27 * u), seat, false, in.w < 460 * u, now);
+            DrawRows(dl, {in.x, top, in.w, bottom - top}, text, seat, false, in.w < 460 * u, now);
             return;
         }
 
@@ -838,6 +841,11 @@ namespace MCC::Guide {
         }
         if (p.warned) DrawWarning(dl, in.x, bottom, in.w, text * 0.88f, TeamWarning(seat), p.warned);
         else if (warn) DrawWarning(dl, in.x, bottom, in.w, text * 0.88f, kEndWarning, 0);
+    }
+
+    static bool OnOneTeam() {
+        auto& ms = Settings::State();
+        return std::all_of(ms.teamIndex, ms.teamIndex + Split::Seats(), [&](int team) { return team == ms.teamIndex[0]; });
     }
 
     // ---- the pages
@@ -934,7 +942,7 @@ namespace MCC::Guide {
         float u = std::min(display.x / 1920.0f, display.y / 1080.0f);
         float x0 = (display.x - 1920 * u) * 0.5f, y0 = (display.y - 1080 * u) * 0.5f;
         float in = Ease(s_opened, now, 260.0f);
-        dl->AddRectFilled({0, 0}, display, IM_COL32(6, 10, 12, (int)(200 * in)));
+        dl->AddRectFilled({0, 0}, display, IM_COL32(6, 10, 12, (int)(218 * in)));
         int start = dl->VtxBuffer.Size;
 
         float t = Draw::Text(dl, x0 + 120 * u, y0 + 46 * u, 48 * u, IM_COL32_WHITE, "AlphaRing");
@@ -959,8 +967,10 @@ namespace MCC::Guide {
         constexpr const char* kHelp[kPages] = {"Pick up a controller and press A", "For everyone",
                                                "Pick a layout for yourself", ""};
         bool notice = !s_notice.empty() && now - s_notice_at < 4000;
+        bool one_team = s_page == PagePlayers && !MCC::IsInGame() && Split::Seats() > 1 && OnOneTeam();
         Draw::Text(dl, hx + hw + 24 * u, page.y + 44 * u, 30 * u, notice ? IM_COL32(179, 34, 27, 255) : Draw::kSoft,
-                   notice ? s_notice : s_page == PagePlayers && MCC::IsInGame() ? "Changes happen straight away" : kHelp[s_page]);
+                   notice ? s_notice : one_team ? "Everyone is on one team: a team match would end as it starts" : s_page == PagePlayers && MCC::IsInGame() ? "Changes happen straight away"
+                          : s_page == PagePlayers && Split::Seats() >= kMaxSeats ? "Everyone's in" : kHelp[s_page]);
         Box body{hx, page.y + 110 * u, page.w - 88 * u, page.h - 144 * u};
         if (s_page == PagePlayers) DrawPlayers(dl, body, u, now);
         else if (s_page == PageScreen) DrawScreen(dl, body, u);
@@ -994,7 +1004,7 @@ namespace MCC::Guide {
         ImVec4 view = Split::PlayerViewRect(seat, Split::Seats()); // x, y, width, height
         // sized for a quarter of a 1080p screen, and scaled with the view: smaller in a 3x3 grid, larger alone
         float s = std::clamp(std::min(view.z / 960.0f, view.w / 540.0f), 0.55f, 1.35f * ImGui::GetIO().DisplaySize.y / 1080.0f);
-        float w = std::min(800 * s, view.z * 0.92f), h = std::min(470 * s, view.w * 0.92f), tab = 62 * s, wide = 82 * s;
+        float w = std::min(840 * s, view.z * 0.94f), h = std::min(500 * s, view.w * 0.94f), tab = 62 * s, wide = 82 * s;
         float x = view.x + view.z * 0.965f - w, y = view.y + (view.w - h) * 0.5f;
         int start = dl->VtxBuffer.Size;
 
@@ -1013,10 +1023,10 @@ namespace MCC::Guide {
         Draw::Rect(dl, page, Draw::kPage, 14 * s);
 
         Box in = page.Inset(22 * s, 14 * s);
-        float title = 34 * s, text = 27 * s, hint = 32 * s;
+        float title = 36 * s, text = 31 * s, hint = 35 * s;
         float tw = Draw::Text(dl, in.x + 6 * s, in.y, title, Draw::kTitle, "Player " + std::to_string(seat + 1));
         bool notice = !s_notice.empty() && now - s_notice_at < 4000;
-        Draw::Text(dl, in.x + 6 * s + tw + 14 * s, in.y + 9 * s, 23 * s, notice ? IM_COL32(179, 34, 27, 255) : Draw::kSoft,
+        Draw::Text(dl, in.x + 6 * s + tw + 14 * s, in.y + 9 * s, 25 * s, notice ? IM_COL32(179, 34, 27, 255) : Draw::kSoft,
                    notice ? s_notice : TabName(p.tab), Draw::Left, in.w - tw - 24 * s);
         Hints(dl, in.x + 6 * s, in.b() - hint, hint, in.w, Draw::kInk, {{"B", "Close"}, {"LB RB", "Blades"}}, false);
         float bottom = in.b() - hint - 10 * s, top = in.y + title * 1.35f;
@@ -1030,12 +1040,13 @@ namespace MCC::Guide {
 
     // ---- the prompt
 
-    static void Toast(ImDrawList* dl, float y, float u, const char* button, const std::string& text, float in) {
+    static void Toast(ImDrawList* dl, float y, float u, const char* button, const std::string& text, float in,
+                      const Draw::Gradient& fill = Draw::kGreen) {
         float h = 80 * u, size = 32 * u, g = 48 * u, right = ImGui::GetIO().DisplaySize.x;
         float w = 28 * u + (button ? g + 18 * u : 0) + Draw::Width(size, text) + 36 * u;
         Box box{right - w * in, y, w + h, h};
         Draw::Shadow(dl, box, h * 0.5f, 9 * u);
-        Draw::Rect(dl, box, Draw::kGreen, h * 0.5f);
+        Draw::Rect(dl, box, fill, h * 0.5f);
         float x = box.x + 28 * u;
         if (button) x += Draw::Button(dl, x, y + (h - g) * 0.5f, g, button) + 18 * u;
         Draw::Text(dl, x, y + (h - size * 1.25f) * 0.5f, size, IM_COL32_WHITE, text);
@@ -1052,6 +1063,8 @@ namespace MCC::Guide {
                                            : who + ": press A to drop in", Ease(s_prompt[i], now, 300.0f));
             y += 96 * u;
         }
+        if (lost >= 0 && y == 40 * u && !AlphaRing::Global::Global()->show_imgui)
+            Toast(dl, y, u, nullptr, "Player " + std::to_string(lost + 1) + "'s controller is lost", 1.0f, Draw::kSilver);
         if (s_dropped_seat >= 0 && now - s_drop_in < 4000) {
             std::string text = "Player " + std::to_string(s_dropped_seat + 1) + " is in";
             WORD combo = g_menuConfig.controllerComboMask;
