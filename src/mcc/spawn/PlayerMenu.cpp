@@ -11,10 +11,10 @@
 #include "input/MenuConfig.h"
 #include "mcc/CGameGlobal.h"
 #include "mcc/hud/Hud.h"
-#include "mcc/splitscreen/LeftRight.h"
-#include "mcc/splitscreen/Splitscreen.h"
+#include "mcc/guide/Guide.h"
+#include "mcc/settings/MenuSettings.h"
+#include "mcc/splitscreen/Views.h"
 #include "render/imgui/ImGui.h"
-#include "render/imgui/game/xbox/CXboxContext.h"
 
 #include "imgui.h"
 
@@ -31,7 +31,7 @@ namespace MCC::Spawn {
         constexpr const char* kTeamNames[kTeamCount] = {"Their own side", "Ally", "Enemy"};
 
         // The HUD page, where the running game's HUD can be customized (mcc/hud). It edits the player's
-        // settings as the overlay's HUD window does: in memory, until MCC closes.
+        // settings as the overlay's HUD window does.
         enum HudRow { HudArea, HudSize, HudColor, HudReset, kHudRows };
         constexpr const char* kHudRowNames[kHudRows] = {"AREA", "SIZE", "COLOUR", "RESET"};
 
@@ -138,25 +138,9 @@ namespace MCC::Spawn {
             m.closed = true;
         }
 
-        // The debug overlay or the dashboard is up: it has the controllers, so no menu is open meanwhile.
+        // The debug overlay or the Players screen is up: it has the controllers, so no menu is open meanwhile.
         bool OverlayHasInput() {
-            return AlphaRing::Global::Global()->show_imgui || (g_pXboxContext && g_pXboxContext->isOpen());
-        }
-
-        // Screen area of `player`'s view (x, y, width, height), as the games' split-screen tables
-        // lay them out: stacked halves for two players; for three, player 1 on the top half and
-        // players 2 and 3 on the bottom quarters; quarters for four. The Left/Right split puts
-        // player 1 on the left half and the others on the right half (stacked for three).
-        ImVec4 ViewRect(int player, int count, ImVec2 display, bool left_right) {
-            float w = display.x * 0.5f, h = display.y * 0.5f;
-            if (count <= 1) return {0, 0, display.x, display.y};
-            if (left_right && count <= 3) {
-                if (player == 0 || count == 2) return {w * player, 0, w, display.y};
-                return {w, h * (player - 1), w, h};
-            }
-            if (count == 2 || (count == 3 && player == 0)) return {0, h * player, display.x, h};
-            if (count == 3) return {w * (player - 1), h, w, h};
-            return {w * (player % 2), h * (player / 2), w, h};
+            return AlphaRing::Global::Global()->show_imgui || MCC::Guide::SeatsOpen();
         }
 
         constexpr ImU32 kPlayerColors[kMaxPlayers] = {
@@ -264,7 +248,7 @@ namespace MCC::Spawn {
             hx += ButtonHint(dl, font, minor, {hx, hints_y}, "A", hud_page ? "Reset" : "Spawn") + pad;
             hx += ButtonHint(dl, font, minor, {hx, hints_y}, "B", "Close") + pad;
             if (!hud_page) ButtonHint(dl, font, minor, {hx, hints_y}, "Y", "Refresh");
-            auto status = hud_page ? std::string("D-pad left / right changes a setting, until MCC closes")
+            auto status = hud_page ? std::string("D-pad left / right changes a setting")
                                    : Catalog::Status(player);
             Text(dl, font, minor, {x, status_y}, IM_COL32(170, 180, 190, 255), Fit(font, minor, status, w - 2 * pad).c_str());
 
@@ -335,7 +319,7 @@ namespace MCC::Spawn {
     static bool Open(Menu& m, const XINPUT_GAMEPAD& pad, WORD pressed) {
         WORD button = g_menuConfig.spawnMenuMask;
         if (button == 0 || (pad.wButtons & button) != button || !(pressed & button)) return false;
-        if (OverlayHasInput()) return false;
+        if (OverlayHasInput() || MCC::Guide::BladeOpen((int)(&m - s_menus))) return false;
         // games without spawning (Reach) still get the HUD page
         bool spawning = Catalog::CurrentGame() >= 0;
         if (!spawning && HudRows() == 0) return false;
@@ -360,7 +344,7 @@ namespace MCC::Spawn {
         WORD pressed = pad.wButtons & ~m.seen;
         m.seen = pad.wButtons;
 
-        if (m.open && OverlayHasInput()) Close(m);
+        if (m.open && (OverlayHasInput() || MCC::Guide::BladeOpen(player))) Close(m);
         if (!m.open && !Open(m, pad, pressed)) {
             // what's held as it closed, then each until it's released
             m.kept = m.closed ? Held(pad) : m.kept & Held(pad);
@@ -382,12 +366,6 @@ namespace MCC::Spawn {
         int count = LocalPlayerCount();
         int hud_rows = HudRows();
         bool overlay = OverlayHasInput(); // closes the open menus before they act on another frame
-        ImVec2 display = ImGui::GetIO().DisplaySize;
-        auto p_global = GameGlobal();
-        int shown = p_global ? p_global->current_game : -1;
-        bool left_right = MCC::Splitscreen::LeftRight::OnScreen(shown, count);
-        // three players in Halo CE Anniversary's quarters: laid out as four
-        int layout = count == 3 && MCC::Splitscreen::AnniversaryQuartersShown(shown) ? 4 : count;
         // before any menu reads or picks from the catalog: a new map's replaces the last one's
         if (AnyPlayerMenuOpen()) Catalog::Refresh(game, false);
 
@@ -399,7 +377,7 @@ namespace MCC::Spawn {
                 std::lock_guard<std::mutex> lock(s_mutex);
                 auto& m = s_menus[player];
                 if (!m.open) continue;
-                if (overlay || (game < 0 && hud_rows == 0) || player >= count) { Close(m); continue; }
+                if (overlay || MCC::Guide::BladeOpen(player) || (game < 0 && hud_rows == 0) || player >= count) { Close(m); continue; }
                 int pages = Pages(hud_rows);
 
                 WORD buttons = Buttons(m.pad);
@@ -444,12 +422,13 @@ namespace MCC::Spawn {
             // outside the lock: the HUD settings have a lock of their own
             if (hud_reset) MCC::Hud::SetSettings(player, MCC::Hud::PlayerHud());
             if (hud_turn) TurnHud(player, hud_row, hud_turn);
+            if (hud_reset || hud_turn) AlphaRing::MenuSettings::Save();
             if (refresh) Catalog::Refresh(game, true); // the menu just opened, or Y
             if (spawn)
                 Catalog::Spawn(game, (Category)snapshot.category, snapshot.selected, player, (Team)snapshot.team,
                                snapshot.weapon);
 
-            Draw(player, snapshot, game, hud_rows, ViewRect(player, layout, display, left_right));
+            Draw(player, snapshot, game, hud_rows, MCC::Splitscreen::PlayerViewRect(player, count));
         }
     }
 }

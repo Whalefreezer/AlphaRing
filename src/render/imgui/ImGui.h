@@ -7,9 +7,8 @@ namespace AlphaRing::Render::ImGui {
 
     void Render();
 
-    // The Xbox menu (F4) and the advanced menu (F1) are never open together:
-    // opening one closes the other. The advanced menu waits for the Xbox
-    // menu's close animation, which commits its settings, before it shows.
+    // The Players screen (F4, mcc/guide) and the advanced menu (F1) are never
+    // open together: opening one closes the other.
     void ToggleXboxMenu();
     void ToggleAdvancedMenu(bool showMouse);
 

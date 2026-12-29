@@ -71,6 +71,11 @@ namespace AlphaRing::MenuSettings {
     // team differs from previousTeams[player] - a team picked in a menu - and
     // never from a null previousTeams (game start). Other games get them all.
     void ApplyAll(bool atGameStart, const int* previousTeams = nullptr);
+    // The running game is one of those two, where menus don't offer a team change.
+    bool TeamChangeLeavesMatch();
+    // Player `first` goes last of `count` and those after move up one, each keeping their own look, buttons, colors
+    // and armor, and with `teams` their team. The controllers aren't moved (MCC::Splitscreen's seats do that).
+    void RotatePlayers(int first, int count, bool teams);
 
     // Controller profiles. The last profile can't be deleted, and players on a
     // deleted profile fall back to the first one.

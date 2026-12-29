@@ -148,10 +148,12 @@ bool CGameManager::get_xbox_user_id(CGameManager *self, __int64 *pId, wchar_t *p
 static bool PlayerOneSpawnMenuHasPad() {
     auto profile = CGameManager::get_profile(0);
     XINPUT_STATE state;
-    if (!g_menuConfig.spawnMenuMask || !profile || profile->controller_index < 0 || profile->controller_index >= 4 ||
+    if (!profile || profile->controller_index < 0 || profile->controller_index >= 4 ||
         !AlphaRing::Input::GetXInputGetState(profile->controller_index, &state))
         return false;
     XINPUT_GAMEPAD pad = state.Gamepad;
+    if (AlphaRing::Input::PadTakenByMenu(profile->controller_index, pad))
+        return true; // player 1's personal blade (mcc/guide)
     return MCC::Spawn::HandlePlayerInput(0, pad) || memcmp(&pad, &state.Gamepad, sizeof(pad)) != 0;
 }
 
@@ -228,10 +230,14 @@ bool CGameManager::get_key_state(CGameManager *self, DWORD index, input_data_t *
         // spawn menu is open, which then has the pad, the game sees it released; after a menu closes, what was held
         // then is taken out of the pad until released. Read through the XInput hook's trampoline, so the Xbox
         // menu's hold (what closed it) is checked here too.
-        if (MCC::Splitscreen::JoinPressHeld(p_device->input_user, p_device->state.Gamepad) ||
-            MCC::Spawn::HandlePlayerInput(index, p_device->state.Gamepad) ||
-            AlphaRing::Input::PadTakenByMenu(p_device->input_user, p_device->state.Gamepad))
-            memset(&p_device->state.Gamepad, 0, sizeof(p_device->state.Gamepad));
+        // The guide comes first: a player in their blade (mcc/guide) isn't also opening the spawn menu.
+        auto& gamepad = p_device->state.Gamepad;
+        AlphaRing::Input::HoldBackCombo(p_device->input_user, gamepad);
+        if (MCC::Splitscreen::JoinPressHeld(p_device->input_user, gamepad) ||
+            AlphaRing::Input::PadTakenByMenu(p_device->input_user, gamepad))
+            memset(&gamepad, 0, sizeof(gamepad));
+        if (MCC::Spawn::HandlePlayerInput(index, gamepad))
+            memset(&gamepad, 0, sizeof(gamepad));
     }
 
     result = p_device

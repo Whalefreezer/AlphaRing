@@ -8,6 +8,7 @@
 // written with the rest when a menu saves (the overlay closing, for one). A game start applies the state, joins
 // included. On a running map the controllers are the ones the players have then (State).
 #include "Splitscreen.h"
+#include "Views.h"
 
 #include "common.h"
 
@@ -16,7 +17,8 @@
 #include "mcc/CGameManager.h"
 #include "mcc/mcc.h"
 #include "mcc/settings/MenuSettings.h"
-#include "render/imgui/game/xbox/CXboxContext.h"
+#include "mcc/guide/Guide.h"
+#include "mcc/hud/Hud.h"
 
 #include "imgui.h"
 
@@ -26,7 +28,7 @@
 #include <cstring>
 
 namespace MCC::Splitscreen {
-    static constexpr int kSlots = 4;
+    static constexpr int kSlots = kMaxSeats;
     static constexpr ImU32 kColors[kSlots] = {IM_COL32(85, 164, 242, 255), IM_COL32(242, 85, 85, 255),
                                               IM_COL32(85, 242, 85, 255), IM_COL32(242, 216, 85, 255)}; // the cards
 
@@ -135,17 +137,28 @@ namespace MCC::Splitscreen {
 
     // Everyone after the leaving player moves up a slot, keeping their controller; the leaver's goes to the slot left
     // free, so each of the dashboard's player pages keeps a controller of its own.
+    // Their own settings go with each of them (look, buttons, colours, armor, HUD, species); in a game the teams stay,
+    // as the game keeps its players in their slots.
+    static void RotateSpecies(int slot, int count);
     static bool Leave(int slot) {
         auto& state = State();
         if (slot < 0 || slot >= state.playerCount || state.playerCount <= 1) return false;
+        int last = state.playerCount - 1;
         std::rotate(state.controllerIndex + slot, state.controllerIndex + slot + 1,
                     state.controllerIndex + state.playerCount);
+        if (slot != last) {
+            Settings::RotatePlayers(slot, state.playerCount, !MCC::IsInGame());
+            RotateSpecies(slot, state.playerCount);
+            auto leaver = MCC::Hud::Settings(slot);
+            for (int i = slot; i < last; ++i) MCC::Hud::SetSettings(i, MCC::Hud::Settings(i + 1));
+            MCC::Hud::SetSettings(last, leaver);
+        }
         --state.playerCount;
         PutInPlace(state);
         return true;
     }
 
-    static bool DashboardOpen() { return g_pXboxContext && g_pXboxContext->isOpen(); }
+    static bool DashboardOpen() { return MCC::Guide::SeatsOpen(); }
 
     // ---- the pads, read at most once a frame, by hot join or the window, whichever needs them first: which are
     // connected, and the buttons newly down on each. Buttons already held when reading starts aren't presses.
@@ -179,6 +192,17 @@ namespace MCC::Splitscreen {
 
     static std::atomic<int> s_species[kSlots] = {-1, -1, -1, -1};
 
+    static void RotateSpecies(int slot, int count) {
+        int leaver = s_species[slot];
+        for (int i = slot; i + 1 < count; ++i) s_species[i] = s_species[i + 1].load();
+        s_species[count - 1] = leaver;
+    }
+
+    int Species(int seat) { return seat >= 0 && seat < kSlots ? s_species[seat].load() : -1; }
+    void RestoreSpecies(int seat, int species) {
+        if (seat >= 0 && seat < kSlots) s_species[seat] = species < 0 ? -1 : species != 0;
+    }
+
     void ApplySpecies(int index, CUserProfile& profile) {
         int species = index >= 0 && index < kSlots ? s_species[index].load() : -1;
         if (species >= 0) profile.UseEliteModel = species != 0;
@@ -210,14 +234,56 @@ namespace MCC::Splitscreen {
         std::lock_guard lock(Settings::Mutex());
         ++s_frame;
         LetGoTaken();
-        // the dashboard has the controllers while it's open
-        if (BindHasPads() || !HotJoinActive() || DashboardOpen() || State().playerCount >= kSlots) return;
-        ReadPads();
-        for (int pad = 0; pad < kSlots; ++pad) {
-            int slot = s_pressed[pad] & XINPUT_GAMEPAD_A && SlotOf(pad) < 0 ? Join(pad) : -1;
-            if (slot >= 0) LOG_INFO("Hot join: controller {} joins as player {}", pad + 1, slot + 1);
-        }
     }
+
+    // ---- the seats, for the Players screen and the drop-in prompt (mcc/guide), which read the controllers themselves
+
+    int SeatOf(int pad) { return SlotOf(pad); }
+    int Seats() { return State().playerCount; }
+    int SeatPad(int seat) {
+        auto& state = State();
+        return seat < 0 || seat >= state.playerCount || (seat == 0 && state.useKM) ? -1 : state.controllerIndex[seat];
+    }
+
+    bool SeatsChange() { return !HotJoinHeld() || HotJoinActive(); }
+
+    int TakeSeat(int pad) {
+        if (!SeatsChange()) return -1;
+        int slot = Join(pad);
+        if (slot >= 0) LOG_INFO("Players: controller {} joins as player {}", pad + 1, slot + 1);
+        return slot;
+    }
+
+    bool HandOverSeat(int seat, int pad) {
+        auto& state = State();
+        if (seat < 0 || seat >= state.playerCount || pad < 0 || pad >= kMaxPads || SlotOf(pad) >= 0) return false;
+        s_join_held[pad] = true;
+        s_taken[pad] = true;
+        state.controllerIndex[seat] = pad;
+        PutInPlace(state);
+        LOG_INFO("Players: controller {} takes over player {}", pad + 1, seat + 1);
+        return true;
+    }
+
+    LeaveRule HowToLeave(int seat) {
+        auto& state = State();
+        if (seat < 0 || seat >= state.playerCount || state.playerCount <= 1) return LeaveRule::OnlyPlayer;
+        if (!MCC::IsInGame()) return LeaveRule::Free;
+        if (HotJoinLeaves()) return seat == state.playerCount - 1 ? LeaveRule::Free : LeaveRule::LastOnly;
+        return HotJoinHeld() ? LeaveRule::AtMenus : LeaveRule::MayEndMatch;
+    }
+
+    bool LeaveSeat(int seat) {
+        auto rule = HowToLeave(seat);
+        if (rule != LeaveRule::Free && rule != LeaveRule::MayEndMatch) return false;
+        if (!Leave(seat)) return false;
+        LOG_INFO("Players: player {} leaves", seat + 1);
+        return true;
+    }
+
+    bool SeatOwnsProfile(int seat) { return OwnsProfile(seat); }
+    bool SeatElite(int seat) { return Elite(seat); }
+    void ToggleSeatSpecies(int seat) { ToggleSpecies(seat); }
 
     // A Halo CE hot-join mission: the last player leaves.
     static void HotJoinLeave(int slot) {
@@ -320,7 +386,10 @@ namespace MCC::Splitscreen {
 
             bool hot_join = HotJoinChosen();
             ImGui::BeginDisabled(HotJoinLocked());
-            if (ImGui::Checkbox("Hot join (experimental)", &hot_join)) ChooseHotJoin(hot_join);
+            if (ImGui::Checkbox("Hot join (experimental)", &hot_join)) {
+                ChooseHotJoin(hot_join);
+                Settings::Save();
+            }
             ImGui::EndDisabled();
             if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
                 ImGui::BeginTooltip(); // wrapped: one line would run off a 1080p screen
@@ -329,7 +398,7 @@ namespace MCC::Splitscreen {
                                        "presses A to join, and comes in beside a teammate. In Halo CE the last player can "
                                        "also leave, with B here; in the other games players leave at MCC's menus. Halo CE "
                                        "and Halo 2 take it as a mission starts, so in their games it's changed at MCC's "
-                                       "menus. On until MCC closes.");
+                                       "menus.");
                 ImGui::PopTextWrapPos();
                 ImGui::EndTooltip();
             }

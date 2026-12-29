@@ -378,7 +378,7 @@ namespace MCC::Hud {
 
     static void Window() {
         ImGui::TextWrapped("Move, resize, hide or recolour each player's HUD - in Halo CE, Halo 2, Halo 3, ODST and "
-                           "Halo Reach. Changes show up right away and last until MCC closes; they aren't saved.");
+                           "Halo Reach. Changes show up right away and are saved as this menu closes.");
         if (ImGui::BeginTabBar("players")) {
             for (int p = 0; p < kPlayers; ++p) {
                 char label[16];

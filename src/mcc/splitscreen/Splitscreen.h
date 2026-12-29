@@ -84,11 +84,12 @@ namespace MCC::Splitscreen {
 
 namespace MCC::Splitscreen {
     // Hot join (experimental): players join in the middle of a mission, and in Halo CE leave (Join.cpp). The choice
-    // is kept for the session (off as MCC starts) and needs AlphaRing's split screen, which it turns on: whether it's
-    // chosen, and on; whether the running mission takes joins, and leaves; each frame, a controller no player uses
-    // joining with A.
+    // is saved (on unless turned off) and needs AlphaRing's split screen, which it turns on: whether it's
+    // chosen, and on; whether the running mission takes joins, and leaves; and each frame, letting
+    // go of the presses acted on. Joining itself is the drop-in prompt's (mcc/guide).
     bool HotJoinChosen();
     void ChooseHotJoin(bool on);
+    void RestoreHotJoin(bool on); // the saved choice, as the menu file is read
     bool HotJoinOn();
     bool HotJoinActive();
     bool HotJoinLeaves();
@@ -104,4 +105,32 @@ namespace MCC::Splitscreen {
     // start until the session exits, and ends it if they go away; the held-back ones come in only by joining. So until
     // then the player count changes only by joining and leaving, not with the dashboard's or the Splitscreen window's.
     bool HotJoinHeld();
+}
+
+namespace MCC::Splitscreen {
+    // The seats: who plays, with which controller (Join.cpp), for the Players screen and the drop-in prompt (mcc/guide).
+    // Under AlphaRing::MenuSettings::Mutex(), which they change without saving.
+    int Seats();              // taken seats, the player count
+    int SeatOf(int pad);      // the seat `pad` plays in, or -1
+    int SeatPad(int seat);    // its controller, or -1 (keyboard and mouse, or none)
+    bool SeatsChange();       // seats can be taken now (not while a Halo CE or Halo 2 hot-join mission loads)
+    int TakeSeat(int pad);    // `pad` joins as the next player: the seat, or -1
+    bool HandOverSeat(int seat, int pad); // `pad`, which has no seat, plays on for `seat`'s lost controller
+
+    enum class LeaveRule {
+        Free,        // nothing happens to the others
+        MayEndMatch, // the game may end for everyone: campaigns do, and team matches without a team
+        LastOnly,    // Halo CE: only the last player can go
+        AtMenus,     // Halo 2 and Halo CE keep their players until the mission ends
+        OnlyPlayer,
+    };
+    LeaveRule HowToLeave(int seat);
+    bool LeaveSeat(int seat); // everyone after them moves up a seat with their own settings
+
+    // Spartan or Elite: whether the seat has a profile of its own to choose it in, and the choice (-1: the profile's).
+    bool SeatOwnsProfile(int seat);
+    bool SeatElite(int seat);
+    void ToggleSeatSpecies(int seat);
+    int Species(int seat);
+    void RestoreSpecies(int seat, int species);
 }

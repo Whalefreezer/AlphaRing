@@ -14,7 +14,7 @@
 #include "../d3d11/D3d11.h"
 #include "./game/mcc/CMCCContext.h"
 #include "./game/halo3/CHalo3Context.h"
-#include "./game/xbox/CXboxContext.h"
+#include "mcc/guide/Guide.h"
 #include "./game/xbox/assets/segoeui_ttf.h"
 
 #include "mcc/mcc.h"
@@ -38,28 +38,10 @@ namespace AlphaRing::Render::ImGui {
 
     ImFont* MenuFont() { return s_menu_font; }
 
-    // The advanced menu was asked for while the Xbox menu was still closing.
-    static bool s_advancedPending = false;
-    static bool s_advancedPendingMouse = false;
-
-    void ToggleXboxMenu() {
-        if (!g_pXboxContext) return;
-        if (g_pXboxContext->isOpen()) {
-            g_pXboxContext->close();
-            return;
-        }
-        s_advancedPending = false;
-        AlphaRing::Global::Global()->show_imgui = false;
-        g_pXboxContext->open();
-    }
+    void ToggleXboxMenu() { MCC::Guide::ToggleSeats(); }
 
     void ToggleAdvancedMenu(bool showMouse) {
-        if (g_pXboxContext && g_pXboxContext->isOpen()) {
-            g_pXboxContext->close();
-            s_advancedPending = !s_advancedPending;
-            s_advancedPendingMouse = showMouse;
-            return;
-        }
+        MCC::Guide::CloseAll();
         auto global = AlphaRing::Global::Global();
         global->show_imgui = !global->show_imgui;
         if (showMouse)
@@ -95,27 +77,19 @@ namespace AlphaRing::Render::ImGui {
             io.Fonts->AddFontDefault(&config);
         }
 
-        // Xbox overlay font (Segoe UI at 25px, matching the original SDL2 prototype)
-        // Bundled with the mod so it doesn't depend on the OS having Segoe UI installed.
-        ImFont* xboxFont = nullptr;
+        // The guide's and the players' spawn menus' font: read from the couch, so large. Bundled with the mod so it
+        // doesn't depend on the OS having Segoe UI installed.
         static const char* segoe_path = "../../../alpha_ring/segoeui.ttf";
         if (!AlphaRing::Filesystem::Exist(segoe_path)) {
             AlphaRing::Filesystem::Save(segoe_path, reinterpret_cast<const char*>(segoeui_ttf), segoeui_ttf_len);
         }
-        if (AlphaRing::Filesystem::Exist(segoe_path)) {
-            xboxFont = io.Fonts->AddFontFromFileTTF(segoe_path, 25.0f * scale);
-        }
-        if (!xboxFont) {
-            ImFontConfig cfg;
-            cfg.SizePixels = 25.0f * scale;
-            xboxFont = io.Fonts->AddFontDefault(&cfg);
-        }
-
-        // The players' spawn menus are read from the couch, and drawn up to this size in a view.
         if (AlphaRing::Filesystem::Exist(segoe_path))
-            s_menu_font = io.Fonts->AddFontFromFileTTF(segoe_path, 34.0f * scale);
-        if (!s_menu_font)
-            s_menu_font = xboxFont;
+            s_menu_font = io.Fonts->AddFontFromFileTTF(segoe_path, 40.0f * scale);
+        if (!s_menu_font) {
+            ImFontConfig cfg;
+            cfg.SizePixels = 40.0f * scale;
+            s_menu_font = io.Fonts->AddFontDefault(&cfg);
+        }
 
         ::ImGui::GetStyle().ScaleAllSizes(scale);
 
@@ -123,7 +97,7 @@ namespace AlphaRing::Render::ImGui {
         SDL_Init(SDL_INIT_AUDIO);
         Mix_OpenAudio(44100, MIX_DEFAULT_FORMAT, 2, 2048);
 
-        g_pXboxContext = new CXboxContext(xboxFont);
+        MCC::Guide::Initialize();
 
         return true;
     }
@@ -139,14 +113,6 @@ namespace AlphaRing::Render::ImGui {
         MCC::Splitscreen::HotJoinPoll();
         AlphaRing::Input::Update();
 
-        bool xboxOpen = g_pXboxContext && g_pXboxContext->isOpen();
-        if (s_advancedPending && !xboxOpen) {
-            s_advancedPending = false;
-            AlphaRing::Global::Global()->show_imgui = true;
-            if (s_advancedPendingMouse)
-                AlphaRing::Global::Global()->show_imgui_mouse = true;
-        }
-
         // The advanced menu just closed, by any of its toggles or its Close item.
         static bool s_advancedWasShown = false;
         bool advancedShown = AlphaRing::Global::Global()->show_imgui;
@@ -154,8 +120,8 @@ namespace AlphaRing::Render::ImGui {
             AlphaRing::MenuSettings::SaveAll();
         s_advancedWasShown = advancedShown;
         bool overlay = AlphaRing::Global::Global()->show_imgui;
-        // the players' spawn menus (mcc/spawn) are also drawn with neither shown
-        if (!overlay && !xboxOpen && !MCC::Spawn::AnyPlayerMenuOpen())
+        // the guide (mcc/guide) and the players' spawn menus (mcc/spawn) are also drawn without it
+        if (!overlay && !MCC::Guide::Visible() && !MCC::Spawn::AnyPlayerMenuOpen())
             return;
 
         ImGui_ImplDX11_NewFrame();
@@ -165,11 +131,8 @@ namespace AlphaRing::Render::ImGui {
         bool inGame = MCC::IsInGame();
         auto pGameGlobal = GameGlobal();
 
-        if (!AlphaRing::Global::Global()->show_imgui_mouse || (!overlay && !xboxOpen))
+        if (!AlphaRing::Global::Global()->show_imgui_mouse || !overlay)
             ::ImGui::SetMouseCursor(ImGuiMouseCursor_None);
-
-        if (xboxOpen)
-            g_pXboxContext->render();
 
         if (AlphaRing::Global::Global()->show_imgui) {
             g_pMCCContext->render();
@@ -193,6 +156,7 @@ namespace AlphaRing::Render::ImGui {
         }
 
         MCC::Spawn::RenderPlayerMenus();
+        MCC::Guide::Render();
 
         ::ImGui::Render();
         Graphics()->SetRenderTargetView();

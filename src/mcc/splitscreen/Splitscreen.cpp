@@ -131,7 +131,7 @@ namespace MCC::Splitscreen {
         if (m_options) m_options[0] = m_saved;
     }
 
-    static std::atomic<bool> s_hot_join{false};
+    static std::atomic<bool> s_hot_join{true};
 
     bool HotJoinChosen() { return s_hot_join; }
 
@@ -141,6 +141,8 @@ namespace MCC::Splitscreen {
         s_hot_join = on;
         if (on) AlphaRing::Global::MCC::Splitscreen()->b_override = true;
     }
+
+    void RestoreHotJoin(bool on) { s_hot_join = on; }
 
     bool HotJoinOn() { return AlphaRing::Global::MCC::Splitscreen()->b_override && s_hot_join; }
 
@@ -321,7 +323,7 @@ namespace MCC::Splitscreen {
         }
 
         if (ImGui::SliderInt("Look Sensitivity", &ms.sensitivity[index], 1, 10)) {
-            Settings::ApplyPlayerControls(index*2);
+            Settings::ApplyPlayerControls(index);
             ReloadSettings();
         }
         if (ImGui::IsItemDeactivatedAfterEdit())
@@ -570,11 +572,6 @@ namespace MCC::Splitscreen {
             }
         }
         if (s_binding_player == index) s_binding_frame = ImGui::GetFrameCount(); // BindPending
-
-        if (p_profile->controller_index != controller_index) {
-            ms.controllerIndex[index] = p_profile->controller_index;
-            Settings::Save();
-        }
 
         if (p_profile->controller_index != controller_index) {
             ms.controllerIndex[index] = p_profile->controller_index;

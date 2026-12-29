@@ -4,11 +4,14 @@
 #include "log/MatchLog.h"
 #include "global/Global.h"
 #include "filesystem/Filesystem.h"
+#include "input/Input.h"
 #include "mcc/CGameManager.h"
 #include "mcc/CGameGlobal.h"
 #include "mcc/module/CModule.h"
 #include "mcc/module/patch/PatchConfig.h"
+#include "mcc/hud/Hud.h"
 #include "mcc/splitscreen/Splitscreen.h"
+#include "mcc/splitscreen/Views.h"
 #include "render/imgui/game/xbox/CXboxColorMapping.h"
 
 #include <Windows.h>
@@ -33,6 +36,14 @@ namespace AlphaRing::MenuSettings {
     // built-in index, 8 the per-game armor and the characters' game, 9
     // useBlackBars to the menu state block
     static constexpr uint32_t k_version = 9;
+
+    // After everything above, this fork's own settings, told apart by their own magic: AlphaRing builds without them
+    // stop reading before it, so either can open the other's file. "ARSP"; append fields only, and raise the version.
+    static constexpr uint32_t k_extraMagic = 0x50535241;
+    static constexpr uint32_t k_extraVersion = 1; // hot join, then each player's species and HUD
+
+    // The file's per-player arrays hold this many; more seats need a new layout.
+    static_assert(MCC::Splitscreen::kMaxSeats == 4 && MCC::Hud::kPlayers == 4);
 
     // Caps on counts read from the file, so a corrupt one can't ask for a huge allocation.
     static constexpr uint32_t k_maxEntries = 1024;
@@ -267,6 +278,64 @@ namespace AlphaRing::MenuSettings {
         return !saved;
     }
 
+    static void WriteExtra(std::ostream& os) {
+        Write(os, k_extraMagic);
+        Write(os, k_extraVersion);
+        Write(os, (uint8_t)MCC::Splitscreen::HotJoinChosen());
+        Write(os, (uint32_t)MCC::Hud::kPlayers);
+        for (int i = 0; i < MCC::Hud::kPlayers; ++i) {
+            Write(os, (int8_t)MCC::Splitscreen::Species(i));
+            auto hud = MCC::Hud::Settings(i);
+            Write(os, hud.scale);
+            Write(os, (int32_t)hud.area);
+            Write(os, (uint8_t)hud.recolor);
+            Write(os, hud.hue);
+            Write(os, hud.strength);
+            Write(os, (uint32_t)MCC::Hud::kElementCount);
+            for (auto& element : hud.elements) {
+                Write(os, element.x);
+                Write(os, element.y);
+                Write(os, element.scale);
+                Write(os, (uint8_t)element.hidden);
+            }
+        }
+    }
+
+    // A finite number in range, else what it was.
+    static bool ReadFloat(std::istream& is, float& out, float low, float high) {
+        float v;
+        if (!Read(is, v)) return false;
+        if (v >= low && v <= high) out = v;
+        return true;
+    }
+
+    static void ReadExtra(std::istream& is) {
+        uint32_t magic, version, players, elements;
+        uint8_t flag;
+        if (!Read(is, magic) || magic != k_extraMagic || !Read(is, version) || !Read(is, flag)) return;
+        MCC::Splitscreen::RestoreHotJoin(flag != 0);
+        if (!Read(is, players) || players > (uint32_t)MCC::Hud::kPlayers) return;
+        for (uint32_t i = 0; i < players; ++i) {
+            int8_t species;
+            int32_t area;
+            uint8_t recolor;
+            MCC::Hud::PlayerHud hud;
+            if (!Read(is, species) || !ReadFloat(is, hud.scale, 0.1f, 5.0f) || !Read(is, area) || !Read(is, recolor) ||
+                !ReadFloat(is, hud.hue, 0.0f, 360.0f) || !ReadFloat(is, hud.strength, 0.0f, 1.0f) ||
+                !Read(is, elements) || elements > (uint32_t)MCC::Hud::kElementCount) return;
+            hud.area = area >= 0 && area < MCC::Hud::kAreaCount ? area : 0;
+            hud.recolor = recolor != 0;
+            for (uint32_t e = 0; e < elements; ++e) {
+                auto& element = hud.elements[e];
+                if (!ReadFloat(is, element.x, -2.0f, 2.0f) || !ReadFloat(is, element.y, -2.0f, 2.0f) ||
+                    !ReadFloat(is, element.scale, 0.0f, 10.0f) || !Read(is, flag)) return;
+                element.hidden = flag != 0;
+            }
+            MCC::Splitscreen::RestoreSpecies((int)i, species);
+            MCC::Hud::SetSettings((int)i, hud);
+        }
+    }
+
     // `version` 0 is a file from before the menus were united.
     static bool ReadMenuState(std::istream& is, MenuState& ms, uint32_t version) {
         uint8_t useKM = 0;
@@ -397,8 +466,9 @@ namespace AlphaRing::MenuSettings {
                     armorRead = p == count;
                 }
                 if (version >= 6 && armorRead && Read(ifs, count) && count <= 4) {
-                    for (uint32_t p = 0; p < count; ++p)
-                        if (!ReadString(ifs, s_playerNames[p])) break;
+                    uint32_t p = 0;
+                    while (p < count && ReadString(ifs, s_playerNames[p])) ++p;
+                    if (p == count) ReadExtra(ifs);
                 }
             }
         }
@@ -530,6 +600,8 @@ namespace AlphaRing::MenuSettings {
             for (auto& name : s_playerNames)
                 WriteString(ofs, name);
 
+            WriteExtra(ofs);
+
             if (!ofs.good()) return false;
         }
         if (!MoveFileExA(tmp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING)) {
@@ -615,8 +687,14 @@ namespace AlphaRing::MenuSettings {
         if (!p_setting) return;
         auto& ms = State();
         // hot join brings players in through AlphaRing's split screen, a lone player 1 as the first of several
+        // - unless they've no controller, when only MCC's own input has their keyboard and mouse
+        bool controller = ms.useKM;
+        for (int pad = 0; pad < MCC::Splitscreen::kMaxPads && !controller; ++pad) {
+            XINPUT_STATE state;
+            controller = AlphaRing::Input::GetXInputGetState(pad, &state);
+        }
         if (atGameStart)
-            p_setting->b_override = ms.playerCount > 1 || MCC::Splitscreen::HotJoinChosen();
+            p_setting->b_override = ms.playerCount > 1 || (MCC::Splitscreen::HotJoinChosen() && controller);
         else if (ms.playerCount > 1)
             p_setting->b_override = true;
         p_setting->player_count = ms.playerCount;
@@ -628,7 +706,7 @@ namespace AlphaRing::MenuSettings {
                   p_setting->b_player0_use_km, p_setting->b_use_player0_profile, ms.useBlackBars);
     }
 
-    static bool TeamChangeLeavesMatch() {
+    bool TeamChangeLeavesMatch() {
         auto* gg = GameGlobal();
         return gg && (gg->current_game == CGameGlobal::Halo4 || gg->current_game == CGameGlobal::GroundHog);
     }
@@ -646,6 +724,28 @@ namespace AlphaRing::MenuSettings {
                 ApplyPlayerTeam(i);
             else
                 MATCH_LOG("change_team player={} held back: Halo 4/H2A take it once the match is running", i);
+            ApplyPlayerColors(i);
+            if (auto profile = CGameManager::get_profile(i))
+                ApplyArmor(i, profile->profile);
+        }
+    }
+
+    void RotatePlayers(int first, int count, bool teams) {
+        std::lock_guard lock(s_mutex);
+        auto& ms = State();
+        if (first < 0 || count > MCC::Splitscreen::kMaxSeats || first >= count) return;
+        const auto rotate = [&](auto& values) {
+            std::rotate(std::begin(values) + first, std::begin(values) + first + 1, std::begin(values) + count);
+        };
+        rotate(ms.controllerProfile);
+        rotate(ms.sensitivity);
+        rotate(ms.invert);
+        rotate(ms.playerColors);
+        rotate(s_armor);
+        if (teams) rotate(ms.teamIndex);
+        for (int i = first; i < count; ++i) {
+            ApplyPlayerControls(i);
+            ApplyPlayerMapping(i);
             ApplyPlayerColors(i);
             if (auto profile = CGameManager::get_profile(i))
                 ApplyArmor(i, profile->profile);

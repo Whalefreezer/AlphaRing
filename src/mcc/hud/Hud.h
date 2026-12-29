@@ -10,7 +10,7 @@
 // Halo CE applies host offsets wrongly (both to X), so it gets its offsets from a placement hook
 // instead (module/entry/halo1/hud.cpp).
 //
-// The settings are kept in memory for the session; nothing is saved yet.
+// The settings are saved with the menus' (mcc/settings/MenuSettings).
 namespace MCC::Hud {
     enum Element : int { MotionSensor, Shield, Weapon, Grenades, Crosshair, Equipment, Messages, kElementCount };
 

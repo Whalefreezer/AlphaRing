@@ -9,7 +9,7 @@
 #include "imgui.h"
 #include "global/Global.h"
 #include "render/imgui/ImGui.h"
-#include "render/imgui/game/xbox/CXboxContext.h"
+#include "mcc/guide/Guide.h"
 
 static HMODULE hModule;
 static DWORD (WINAPI* g_pXInputGetState)(_In_ DWORD dwUserIndex, _Out_ XINPUT_STATE* pState) WIN_NOEXCEPT;
@@ -18,20 +18,77 @@ static DWORD (WINAPI* g_pXInputSetState)(_In_ DWORD dwUserIndex, _In_ XINPUT_VIB
 // MCC's own reads (ordinal 2 of XINPUT1_3, what it imports); AlphaRing's go through the trampoline.
 static DWORD WINAPI XInputGetStateDetour(DWORD dwUserIndex, XINPUT_STATE* pState) {
     DWORD result = g_pXInputGetState(dwUserIndex, pState);
-    if (result == ERROR_SUCCESS && pState && AlphaRing::Input::PadTakenByMenu(dwUserIndex, pState->Gamepad))
+    if (result != ERROR_SUCCESS || !pState || dwUserIndex >= 4) return result;
+    AlphaRing::Input::HoldBackCombo(dwUserIndex, pState->Gamepad);
+    if (AlphaRing::Input::PadTakenByMenu(dwUserIndex, pState->Gamepad))
         ZeroMemory(&pState->Gamepad, sizeof(pState->Gamepad));
+
+    // A reader may skip a packet number it has seen: what it's given can change while the controller's own state
+    // doesn't (a menu closing, a Start held back), so the number moves then too.
+    static SRWLOCK s_lock = SRWLOCK_INIT;
+    static XINPUT_STATE s_last[4] = {}; // the controller's own packet number, and what was given for it
+    static DWORD s_extra[4] = {};
+    AcquireSRWLockExclusive(&s_lock);
+    auto& last = s_last[dwUserIndex];
+    if (last.dwPacketNumber == pState->dwPacketNumber && memcmp(&last.Gamepad, &pState->Gamepad, sizeof(last.Gamepad)) != 0)
+        ++s_extra[dwUserIndex];
+    last = *pState;
+    pState->dwPacketNumber += s_extra[dwUserIndex];
+    ReleaseSRWLockExclusive(&s_lock);
     return result;
 }
 
 namespace AlphaRing::Input {
-    bool XboxMenuOpen() { return g_pXboxContext && g_pXboxContext->isOpen(); }
+    bool XboxMenuOpen() { return MCC::Guide::SeatsOpen(); }
 
-    static std::atomic<unsigned> g_menu_pads{0}; // pads the Xbox menu had, still holding what they pressed there
+    // Start opens MCC's own menus the moment it's down, and it lands before the stick click of the menu combo. So a
+    // Start that may become a combo is kept back for a moment: a combo keeps all of it, a tap is handed on as it's let
+    // go, and a Start held on its own goes through late.
+    void HoldBackCombo(DWORD pad, XINPUT_GAMEPAD& gamepad) {
+        constexpr WORD kStart = XINPUT_GAMEPAD_START;
+        constexpr ULONGLONG kWait = 250, kTap = 90;
+        enum Phase { Idle, Waiting, Tapped, Passing, Combo };
+        static SRWLOCK s_lock = SRWLOCK_INIT;
+        static struct { Phase phase; ULONGLONG at; } s_pads[4] = {};
+        if (pad >= 4) return;
+
+        WORD combos = 0;
+        bool complete = false;
+        for (WORD mask : {g_menuConfig.controllerComboMask, g_menuConfig.debugComboMask}) {
+            if (!(mask & kStart) || mask == kStart) continue;
+            combos |= mask;
+            complete = complete || (gamepad.wButtons & mask) == mask;
+        }
+        if (!combos) return;
+
+        auto now = GetTickCount64();
+        bool start = gamepad.wButtons & kStart;
+        AcquireSRWLockExclusive(&s_lock);
+        auto& state = s_pads[pad];
+        if (complete && state.phase != Passing) {
+            state.phase = Combo;
+        } else if (state.phase == Combo) {
+            if (!(gamepad.wButtons & combos)) state.phase = Idle;
+        } else if (start && (state.phase == Idle || state.phase == Tapped)) {
+            state = {Waiting, now};
+        } else if (state.phase == Waiting) {
+            if (!start) state = {Tapped, now};
+            else if (now - state.at > kWait) state.phase = Passing;
+        } else if ((state.phase == Passing && !start) || (state.phase == Tapped && now - state.at > kTap)) {
+            state.phase = Idle;
+        }
+        if (state.phase == Combo) gamepad.wButtons &= ~combos;
+        else if (state.phase == Waiting) gamepad.wButtons &= ~kStart;
+        else if (state.phase == Tapped) gamepad.wButtons |= kStart;
+        ReleaseSRWLockExclusive(&s_lock);
+    }
+
+    static std::atomic<unsigned> g_menu_pads{0}; // pads the guide had, still holding what they pressed there
 
     bool PadTakenByMenu(DWORD pad, const XINPUT_GAMEPAD& gamepad) {
         if (pad >= 4) return false;
         unsigned bit = 1u << pad;
-        if (XboxMenuOpen()) {
+        if (MCC::Guide::HasPad(pad)) {
             g_menu_pads |= bit;
             return true;
         }
@@ -178,33 +235,9 @@ namespace AlphaRing::Input {
 
     bool Update() {
         static bool b_pressed    = false;
-        static WORD prevButtons  = 0;
-        static bool stickActive[4] = {};  // up, down, left, right
 
-        // keyboard nav state — tracks rising edge for each key
-        struct NavKey { int vk; InputCommand cmd; bool wasDown; };
-        static NavKey navKeys[] = {
-            {'W',       InputCommand::Up,     false},
-            {VK_UP,     InputCommand::Up,     false},
-            {'S',       InputCommand::Down,   false},
-            {VK_DOWN,   InputCommand::Down,   false},
-            {'A',       InputCommand::Left,   false},
-            {VK_LEFT,   InputCommand::Left,   false},
-            {'D',       InputCommand::Right,  false},
-            {VK_RIGHT,  InputCommand::Right,  false},
-            {VK_RETURN, InputCommand::Select, false},
-            {VK_ESCAPE, InputCommand::Back,   false},
-        };
-
-        // Zero-initialized so a disconnected/missing controller (GetXInputGetState
-        // failure) still leaves us with a neutral state instead of bailing out —
-        // keyboard nav below must keep working even with no gamepad plugged in.
-        XINPUT_STATE state{};
-        GetXInputGetState(0, &state);
-
-        WORD buttons     = state.Gamepad.wButtons;
-        WORD justPressed = buttons & ~prevButtons;
-        prevButtons      = buttons;
+        // every controller's combos and moves, in the guide's menus
+        MCC::Guide::Update();
 
         // configurable debug UI keyboard key; not while typing in a debug UI
         // text field, where Window.cpp lets the key through to type instead
@@ -216,64 +249,11 @@ namespace AlphaRing::Input {
             AlphaRing::Render::ImGui::ToggleAdvancedMenu(true);
         debugKeyWasDown = debugKeyIsDown;
         
-        // configurable debug UI combo
-        WORD debugCombo = g_menuConfig.debugComboMask;
-        if ((buttons & debugCombo) == debugCombo && (justPressed & debugCombo) != 0) {
-            AlphaRing::Render::ImGui::ToggleAdvancedMenu(false);
-            return false;
-        }
-
-        // configurable xbox menu combo
-        WORD menuCombo = g_menuConfig.controllerComboMask;
-        if ((buttons & menuCombo) == menuCombo && (justPressed & menuCombo) != 0)
-            AlphaRing::Render::ImGui::ToggleXboxMenu();
-
-        // navigation and input consumption while Xbox menu is open
-        if (g_pXboxContext && g_pXboxContext->isOpen()) {
-            // d-pad / face button navigation
-            const auto send = [&](WORD btn, InputCommand cmd) {
-                if (justPressed & btn) g_pXboxContext->handleInput(cmd);
-            };
-            send(XINPUT_GAMEPAD_DPAD_UP,    InputCommand::Up);
-            send(XINPUT_GAMEPAD_DPAD_DOWN,  InputCommand::Down);
-            send(XINPUT_GAMEPAD_DPAD_LEFT,  InputCommand::Left);
-            send(XINPUT_GAMEPAD_DPAD_RIGHT, InputCommand::Right);
-            send(XINPUT_GAMEPAD_A,          InputCommand::Select);
-            send(XINPUT_GAMEPAD_B,          InputCommand::Back);
-
-            // left stick navigation — edge-triggered on deadzone crossing
-            const SHORT dz = XINPUT_GAMEPAD_LEFT_THUMB_DEADZONE;
-            bool upNow    = state.Gamepad.sThumbLY >  dz;
-            bool downNow  = state.Gamepad.sThumbLY < -dz;
-            bool leftNow  = state.Gamepad.sThumbLX < -dz;
-            bool rightNow = state.Gamepad.sThumbLX >  dz;
-
-            if (upNow    && !stickActive[0]) g_pXboxContext->handleInput(InputCommand::Up);
-            if (downNow  && !stickActive[1]) g_pXboxContext->handleInput(InputCommand::Down);
-            if (leftNow  && !stickActive[2]) g_pXboxContext->handleInput(InputCommand::Left);
-            if (rightNow && !stickActive[3]) g_pXboxContext->handleInput(InputCommand::Right);
-
-            stickActive[0] = upNow;
-            stickActive[1] = downNow;
-            stickActive[2] = leftNow;
-            stickActive[3] = rightNow;
-
-            // keyboard navigation via polling
-            for (auto& k : navKeys) {
-                bool isDown = (GetAsyncKeyState(k.vk) & 0x8000) != 0;
-                if (isDown && !k.wasDown) g_pXboxContext->handleInput(k.cmd);
-                k.wasDown = isDown;
-            }
-
-            return true; // consume all remaining controller input
-        }
-
-        // reset edge-tracking state when menu is closed
-        stickActive[0] = stickActive[1] = stickActive[2] = stickActive[3] = false;
-        for (auto& k : navKeys) k.wasDown = false;
-
         // thumbstick mouse control for debug UI
         if (AlphaRing::Global::Global()->show_imgui) {
+            XINPUT_STATE state{};
+            GetXInputGetState(0, &state);
+            WORD buttons = state.Gamepad.wButtons;
             const auto f_speed = [](SHORT x, SHORT y) -> ImVec2 {
                 const auto speed = 5.0f;
                 const auto f_normalize = [](SHORT sThumb) -> float {
