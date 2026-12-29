@@ -11,7 +11,7 @@
 #include "global/Global.h"
 #include "filesystem/Filesystem.h"
 
-#include "../D3d11/D3d11.h"
+#include "../d3d11/D3d11.h"
 #include "./game/mcc/CMCCContext.h"
 #include "./game/halo3/CHalo3Context.h"
 #include "./game/xbox/CXboxContext.h"

@@ -11,7 +11,7 @@
 
 #include "imgui.h"
 
-#include "../D3d11/D3d11.h"
+#include "../d3d11/D3d11.h"
 
 LRESULT ImGui_ImplWin32_WndProcHandler(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
 

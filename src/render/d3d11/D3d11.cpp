@@ -7,7 +7,7 @@
 #include "imgui.h"
 
 #include "../imgui/ImGui.h"
-#include "../Window/Window.h"
+#include "../window/Window.h"
 
 namespace AlphaRing::Render::D3d11 {
     bool CreateHook();
