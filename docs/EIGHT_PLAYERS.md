@@ -1,4 +1,78 @@
-# Up to eight players: what stands in the way (29 Dec 2026)
+# Up to eight players
+
+## Verdict (30 Dec 2026): option A is valid
+**Halo 3 plays with eight people on one screen.** Players 5 to 8 are real players: own body, controls, camera, arms, HUD,
+zoom, deaths and respawns, and a line in MCC's results at the end. It's a working experiment, not a finished feature.
+
+![Eight players on High Ground](eight/eight-players.jpg)
+![Player 5 driving](eight/player-five-driving.jpg)
+
+(A name is covered in the first picture.)
+
+### Try it on the TV
+The build to try is installed: `eight-7191bc3176df`. It plays like the normal one until you use these buttons, and only in Halo 3
+multiplayer.
+
+1. For all eight, get four players in first: Start + left stick click at MCC's menus, then A on each spare controller.
+   With your saved two players you get up to six.
+2. Start a **Halo 3 custom game** (not matchmaking).
+3. In the match, hold **LB + RB and press D-pad up**. Each press adds a player, up to four extra.
+4. Hold **LB + RB and press D-pad right** to move your controller on to the next player. One controller can visit them all.
+5. Things worth judging: is a ninth of the TV big enough to play in, is the text readable, does it feel smooth?
+
+Start only pauses while your controller is on one of players 1 to 4. Extra players stay until the match ends.
+
+If anything misbehaves, go back to the normal build with the game closed:
+```sh
+cd ~/dev/alpharing-fork
+cp build/installed/normal-909327986275.dll "$HOME/.local/share/Steam/steamapps/common/Halo The Master Chief Collection/MCC/Binaries/Win64/WTSAPI32.dll"
+```
+
+### What worked
+| Step | Result |
+| --- | --- |
+| 1. A fifth view | Yes, and up to nine in one frame at 4K |
+| 2. A fifth body on a fifth controller | Yes: walks, looks, jumps, shoots, throws grenades |
+| 3. Own arms and HUD | Yes: ammo, shield, damage flash, scope, names, button prompts, death camera, driving |
+| 4. Six to eight | Yes, on Construct and High Ground |
+
+A 9-minute match with players 5 to 8 fighting each other (14 deaths) ran to its results screen. Leaving mid-match and
+starting another match on another map works.
+
+### Frame rate, at 4K on the RTX 3080 and 5800X3D
+| Views | 4 | 5 | 6 | 7 | 8 |
+| --- | --- | --- | --- | --- | --- |
+| Construct | 60 | 60 | 60 | 58 | 50 to 60 |
+| High Ground | 60 | 60 | 60 | 60 | 57 to 60 |
+
+60 is the TV's limit. The graphics card is only about 60% busy with eight; the game's single drawing thread is what runs
+out. Lowering the resolution would therefore not help much. Video memory stays around 5.5 GB.
+
+### What broke
+- **Fixed:** the game froze when an extra player died, and crashed when a second match began. Both came from drawing or
+  updating with data from the wrong moment. The same situations pass now.
+- **Still open:**
+  - **Controllers 5 to 8 aren't connected to the game yet.** The button trick above stands in for them. Reading eight
+    works in a test program (below), but not yet inside MCC.
+  - The Players screen can't seat more than four. Extra players are named "Player 5" to "Player 8", share player 2's
+    armour and use the button layout of players 1 to 4 in order.
+  - They can't open the pause menu or leave, and nothing was done for their rumble.
+- **Not tested:** the settings blades while the grid is up (they're drawn for at most four views), real controllers (mine were virtual, through Steam), objective modes, Forge, other maps, bots or many
+  vehicles, sound for the extra players. Campaign is switched off for this on purpose.
+
+### What it would take from here
+Halo 3 multiplayer: controllers 5 to 8, then the Players screen and settings, then a long play test. The hard, uncertain
+part is behind us. Every other game needs its own version of the Halo 3 work, starting from finding the same data again.
+
+### How it works
+Halo 3 keeps each local player's data in blocks of four. The mod keeps a second set of those blocks for players 5 to 8
+and runs the game's own code a second time with that set swapped in, for input, camera, arms, HUD and drawing. Code:
+`src/lab` (`Halo3Banks` for the players, `Halo3Views` for the picture), built only with `-DALPHARING_LAB=ON`:
+`BUILD=build/lab-xwin CMAKE_ARGS=-DALPHARING_LAB=ON tools/build-linux.sh`.
+
+---
+
+# The study before it: what stands in the way (29 Dec 2026)
 
 Studied in Halo 3 (`halo3.dll`, MCC 1.3528.0.0). The other games weren't looked at beyond their headers, which also say
 four local players.

@@ -91,6 +91,12 @@ namespace Halo3::Entry::LabBanks {
         Load(tls, s_first);
     }
 
+    // Multiplayer only: a campaign is left alone.
+    static bool Multiplayer(unsigned char* tls) {
+        auto game = tls ? *(unsigned char**)(tls + 0x48) : nullptr;
+        return game && game[0x10] == 2;
+    }
+
     static unsigned char* Players(unsigned char* tls) { return *(unsigned char**)(*(unsigned char**)(tls + 0x10) + 0x48); }
 
     // Who sits in the second bank's seats. The mapping block comes first in a bank. Asked before every use of the bank:
@@ -143,7 +149,7 @@ namespace Halo3::Entry::LabBanks {
         auto lab = Lab::Get();
         __int64 module = entry_control.m_target - entry_control.m_offset;
         auto tls = GameData(module);
-        if (!lab || !tls) return;
+        if (!lab || !Multiplayer(tls)) return;
         Seat(tls);
         if (!s_on) return;
         WithSecond(tls, [&] {
@@ -181,7 +187,7 @@ namespace Halo3::Entry::LabBanks {
         auto lab = Lab::Get();
         __int64 module = entry_update.m_target - entry_update.m_offset;
         auto tls = GameData(module);
-        if (!lab || !tls) return ((players_update_t)entry_update.m_pOriginal)(update);
+        if (!lab || !Multiplayer(tls)) return ((players_update_t)entry_update.m_pOriginal)(update);
 
         // A match's first tick: the seats' state before anyone has a body is what a new seat starts from.
         int time = *(int*)(*(unsigned char**)(tls + 0xC8) + 0xC);
@@ -248,7 +254,7 @@ namespace Halo3::Entry::LabBanks {
         ((tick_effects_t)entry_tick.m_pOriginal)();
         __int64 module = entry_tick.m_target - entry_tick.m_offset;
         auto tls = GameData(module);
-        if (!tls) return;
+        if (!Multiplayer(tls)) return;
         Seat(tls);
         if (!s_on) return;
         WithSecond(tls, [&] {
@@ -266,7 +272,7 @@ namespace Halo3::Entry::LabBanks {
         char was = *dirty;
         ((frame_fp_t)entry_frame.m_pOriginal)();
         auto tls = GameData(module);
-        if (!tls) return;
+        if (!Multiplayer(tls)) return;
         Seat(tls);
         if (!s_on) return Publish(tls, nullptr);
         LARGE_INTEGER a, b;

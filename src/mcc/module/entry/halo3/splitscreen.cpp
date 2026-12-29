@@ -52,6 +52,20 @@ namespace Halo3::Entry::Splitscreen {
     }
 
     Halo3Entry(entry_hud_resolution, OFFSET_HALO3_PF_HUD_RESOLUTION, int, hud_resolution, int user) {
+#ifdef ALPHARING_LAB
+        // on a grid every view has the screen's shape: laid out as with four players, however many there are
+        auto game_data = *(unsigned char**)(__readgsqword(0x58) + 8ull * *(unsigned*)(
+            entry_hud_resolution.m_target - entry_hud_resolution.m_offset + 0xA39F9C));
+        auto views = (short*)(*(unsigned char**)(game_data + 0x110) + 0xB4);
+        short own = *views;
+        if (Lab::Get()->grid) {
+            *views = 4;
+            int quarter = ((hud_resolution_t)entry_hud_resolution.m_pOriginal)(user);
+            *views = own;
+            return LeftRight::HudResolution(kGame, entry_hud_resolution.m_target - entry_hud_resolution.m_offset,
+                                            s_state, user, quarter);
+        }
+#endif
         int resolution = ((hud_resolution_t)entry_hud_resolution.m_pOriginal)(user);
         return LeftRight::HudResolution(kGame, entry_hud_resolution.m_target - entry_hud_resolution.m_offset,
                                         s_state, user, resolution);

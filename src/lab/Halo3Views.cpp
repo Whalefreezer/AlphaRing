@@ -13,6 +13,8 @@ namespace Halo3::Entry::LabViews {
     DefOffset(OFFSET_VIEW_DRAW, 0x286A14)
     DefOffset(OFFSET_VIEW_COUNT, 0x185394)
 
+    EntryFeature("Halo 3 views beyond four (lab)", OFFSET_HALO3_PV_SPLITSCREEN_TABLE, OFFSET_HALO3_PF_VIEW_SETUP);
+
     constexpr int kViewSize = 0x2820;
     struct Region { float x0, y0, x1, y1; int variant; };
 
@@ -68,6 +70,11 @@ namespace Halo3::Entry::LabViews {
         ((view_draw_t)entry_draw.m_pOriginal)(view);
         if (s_drawing || !lab || *(int*)(view + 0x27E8) + 1 != *(int*)(view + 0x27EC)) return;
         ++lab->frames;
+        auto game = *(unsigned char**)(Lab::Banks::GameData(entry_draw.m_target - entry_draw.m_offset) + 0x48);
+        if (!game || game[0x10] != 2) { // not multiplayer: no players beyond the seats
+            lab->extras = lab->grid = lab->bodies = 0;
+            return;
+        }
         lab->seats = *(int*)(view + 0x27EC), lab->seen = GetTickCount();
         if (lab->extras <= 0) return;
 
