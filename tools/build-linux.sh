@@ -6,8 +6,9 @@ set -e
 root=$(cd "$(dirname "$0")/.." && pwd)
 DEPS=${DEPS:-$HOME/dev/alpharing-port/megabitt-1.3.5/vcpkg_installed/x64-windows-xwin}
 exec podman run --rm --security-opt label=disable -v "$root":/workspace -v "$DEPS":/deps:ro -w /workspace \
+    -e BUILD -e CMAKE_ARGS -e TARGET \
     localhost/alpharing-xwin:llvm19 sh -ec '
-cmake -S . -B build/xwin -G Ninja -DCMAKE_BUILD_TYPE=Release \
+cmake -S . -B ${BUILD:-build/xwin} -G Ninja -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_TOOLCHAIN_FILE=/workspace/cmake/toolchain-cross-win64.cmake \
-  -DSDL2_DIR=/deps/share/sdl2 -DSDL2_mixer_DIR=/deps/share/SDL2_mixer > build/xwin-configure.log 2>&1 || { cat build/xwin-configure.log; exit 1; }
-cmake --build build/xwin --target ${TARGET:-WTSAPI32} -- -k 0'
+  -DSDL2_DIR=/deps/share/sdl2 -DSDL2_mixer_DIR=/deps/share/SDL2_mixer ${CMAKE_ARGS:-} > build/xwin-configure.log 2>&1 || { cat build/xwin-configure.log; exit 1; }
+cmake --build ${BUILD:-build/xwin} --target ${TARGET:-WTSAPI32} -- -k 0'

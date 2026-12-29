@@ -10,6 +10,7 @@
 #include "global/Global.h"
 #include "render/imgui/ImGui.h"
 #include "mcc/guide/Guide.h"
+#include "lab/Lab.h"
 
 static HMODULE hModule;
 static DWORD (WINAPI* g_pXInputGetState)(_In_ DWORD dwUserIndex, _Out_ XINPUT_STATE* pState) WIN_NOEXCEPT;
@@ -121,6 +122,10 @@ namespace AlphaRing::Input {
                 MH_EnableHook(xInputAddr);
             }
         }
+
+#ifdef ALPHARING_LAB
+        if (Lab::Get()) g_pXInputGetState = Lab::GetState; // no real controller
+#endif
 
         g_menuConfig = MenuConfig::load();
 
