@@ -51,5 +51,4 @@ the blade across. It's all in `src/mcc/guide/Blades.cpp`. The font is still Sego
 - Build: `tools/build-linux.sh` (podman image already on this machine; seconds). Output: `build/xwin/WTSAPI32.dll`.
 - The released v1.4.0 DLL came from upstream's `feature/MenuChange`, not the `1.4.0` tag, so that's merged in.
 - New settings sit after everything else in `alpha_ring_menu.bin`, so v1.4.0 can still read the file.
-- Eight players: the menu lays itself out from `kMaxSeats`, and views from the player count (3x3 above four). The game's
-  view tables, XInput and the settings file's arrays still stop at four.
+- Eight players: findings and the suggested route are in [`docs/EIGHT_PLAYERS.md`](docs/EIGHT_PLAYERS.md).
