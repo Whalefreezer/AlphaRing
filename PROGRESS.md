@@ -2,8 +2,6 @@
 
 The new menus work in Halo 3 multiplayer. **The latest working build is installed** and stays installed (Robert, 29 Dec).
 
-**Nothing is pushed** until Robert has decided what to do about the fork being public.
-
 ## Try it
 Start Halo. To install a newer build, with the game closed:
 ```sh
