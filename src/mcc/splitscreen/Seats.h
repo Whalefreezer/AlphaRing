@@ -4,7 +4,7 @@
 // sizes itself from these.
 namespace MCC::Splitscreen {
     // The seats AlphaRing offers. The games have room for four local players each; those beyond them ("extra"
-    // players) are kept by AlphaRing, where a game has a module for it (Extra.h; Halo 3's multiplayer so far).
+    // players) are kept by AlphaRing, where a game has a module for it (Extra.h; docs/EXTRA_PLAYERS.md lists them).
     constexpr int kMaxSeats = 9;
     constexpr int kGameSeats = 4;
     constexpr int kExtras = kMaxSeats - kGameSeats;

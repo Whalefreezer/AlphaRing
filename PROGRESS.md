@@ -1,10 +1,15 @@
-# Progress: testable build (30 Dec 2026)
+# Progress: testable build (31 Dec 2026)
 
-The new menus work in Halo 3 multiplayer.
+**Installed now: `nine-0194b2b6f049`.** One screen, this many players in multiplayer, joining like anyone else:
 
-**Installed now (30 Dec, night): `nine-5c24bca59271`.** Halo 3 multiplayer takes up to nine players with nine controllers, joining
-like anyone else; no button trick any more. What it can and can't do, how it works, and how to carry it over to MCC
-updates and other games: [`docs/EXTRA_PLAYERS.md`](docs/EXTRA_PLAYERS.md).
+| Game | State |
+| --- | --- |
+| Halo 3, Halo: Reach, Halo 4, Halo 2 Anniversary | **works**, nine players |
+| Halo: CE | **partly**: four players (there was one). Five to nine need work of their own, it's an older engine |
+| Halo 2 (classic) | **partly**: four players, as before; the same |
+| Halo 3: ODST Firefight | **blocked**: ODST isn't installed. Its engine is Halo 3's, so it should be the easiest once it is |
+
+Limits, how it works, and how to carry it to MCC updates and other games: [`docs/EXTRA_PLAYERS.md`](docs/EXTRA_PLAYERS.md).
 
 ## Try it
 Start Halo. To install a newer build, with the game closed:
@@ -38,7 +43,8 @@ the blade across. It's all in `src/mcc/guide/Blades.cpp`. The font is still Sego
 - Settings survive a restart. The D-pad spawn menu and the advanced menu still open.
 
 ## Not tested
-- **Campaign, and every game except Halo 3.** I kept away from campaign so as not to touch checkpoints.
+- **Campaign**, in every game. I kept away from it so as not to touch checkpoints. Halo: CE's hot join, which campaign
+  uses too, changed on 31 Dec: it now counts the players the game set up instead of trusting the game's number.
 - Real controllers. Mine were virtual ones going through Steam.
 - Side by side, keyboard and mouse for player 1, HUD changes, and Elite, from the new menus.
 

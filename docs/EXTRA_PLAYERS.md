@@ -1,7 +1,17 @@
-# Up to nine players in Halo 3
+# Up to nine players
 
-Halo 3 multiplayer plays with up to nine people on one screen, each with their own controller. Players 5 to 9 are real
-players: own body, controls, look settings, arms, HUD, hearing, rumble, score. The first four are the game's own.
+Up to nine people on one screen, each with their own controller. Players 5 to 9 are real players: own body, controls,
+look settings, arms, HUD, hearing, rumble, score. The first four are the game's own.
+
+| Multiplayer of | Players | |
+| --- | --- | --- |
+| Halo 3 | 9 | |
+| Halo: Reach | 9 | |
+| Halo 4 | 9 | player 9 has no ears of their own: the game's sound engine takes eight |
+| Halo 2 Anniversary | 9 | as Halo 4 |
+| Halo: CE | 4 | another engine, see [below](#halo-ce-and-halo-2). The last player can leave during a match |
+| Halo 2 (classic) | 4 | the same. Nobody can leave during a match, only join |
+| Halo 3: ODST | - | not installed on the machine this was made on, so nothing has been tried |
 
 ![Nine views](extra/nine-views.jpg)
 
@@ -13,14 +23,20 @@ players: own body, controls, look settings, arms, HUD, hearing, rumble, score. T
   player order.
 
 ### Limits
-- Halo 3 multiplayer only. In a campaign or another game, players 5 to 9 wait; the first four play.
-- Players 8 and 9 see their own muzzle flash slightly beside the gun (the eighth bit below).
+- Multiplayer of the four games above. In a campaign or another game, players 5 to 9 wait; the first four play.
+- Halo 3: players 8 and 9 see their own muzzle flash slightly beside the gun (the eighth bit below).
 - Players 5 to 9 can't pause with Start, and join again after each start of MCC. Their settings are kept.
-- Wind and other background sound follows players 1 to 4.
+- Halo 3: wind and other background sound follows players 1 to 4.
 - When somebody in the middle leaves, everyone after them moves up a seat and takes over that seat's Spartan and score.
-- Not tested: real controllers beyond the first four, objective modes, Forge, bots, many vehicles.
+- Halo 2 Anniversary: the grenade counter is cut off at the top of small views. So it is with the game's own four.
+- Halo 2 Anniversary asks a player killed by a teammate whether to boot them. The X that says yes takes everybody on
+  this machine along, by its own words; press B.
+- Not tested: real controllers beyond the first four, objective modes, Forge, Firefight, loadouts, bots, many vehicles.
 
 ### Frame rate
+With nine players in a fight, 31 Dec 2026, 4K: Reach and Halo 4 hold 60, Halo 2 Anniversary 50 to 60, Halo 3 90 to 100
+(no vsync). Halo 3 by number of players, a day earlier on another map:
+
 High Ground, 4K, RTX 3080 and 5800X3D, no frame limit, measured on 30 Dec 2026 before the code was tidied. The game's own
 vsync caps it at the TV's 60, which nine players held through a 200 second fight afterwards.
 
@@ -43,7 +59,10 @@ swap, and a tag handed along with the state says which bank data belongs to the 
 | `src/mcc/splitscreen/Seats.h`, `Join.cpp` | who sits where, on which controller; nothing about any game |
 | `src/mcc/splitscreen/Extra.*` | the bridge: seats 5 to 9 as a game module sees them (controller, settings, rumble) |
 | `src/input/SteamPads.*` | controllers 5 and up; XInput stops at four |
-| `src/mcc/module/entry/halo3/extra/` | the Halo 3 part, a file per job. **Start with the comment on top of `Extra.h`** |
+| `src/mcc/module/entry/blam/extra/` | what the four games share, a file per job. **Start with the comment on top of `Extra.h`** |
+| `src/mcc/module/entry/{halo3,haloreach}/extra/` | what differs in Halo 3 and Reach, and their addresses |
+| `src/mcc/module/entry/blam/extra4/` | the same for Halo 4 and Halo 2 Anniversary at once: `AT(X)` is the game's own `OFFSET_<GAME>_X` |
+| `src/mcc/module/entry/{halo4,groundhog}/extra/Extra.h` | sizes and places in each of those two ("groundhog" is Halo 2 Anniversary MP) |
 
 ### Things that cost a day each
 - **Don't hook small functions.** The game's compiler knows which registers they leave alone and keeps values there; a
@@ -56,6 +75,11 @@ swap, and a tag handed along with the state says which bank data belongs to the 
 - The game skips what was hidden in a view's last frames, and measures its brightness, per view number. Extra views need
   memory of their own, or things blink for player 1.
 - Proton reports a trigger that hasn't moved since its controller came back as INT_MIN. That's released, not pulled.
+
+- The game tells its systems when an object is deleted. Banks have to be told too (`Gone.inl`), or a dead player's camera
+  follows a body that's gone, and the game crashes in the next fight.
+- A game's DLL is unloaded when a match ends. Whatever was kept that points into it goes then (`Forget` in `Views.inl`),
+  or the *second* match crashes. Always test two in a row.
 
 ## When MCC is updated
 1. Start it. An unknown build makes AlphaRing look its addresses up by pattern. If one of the extra players' isn't found,
@@ -71,24 +95,41 @@ swap, and a tag handed along with the state says which bank data belongs to the 
    `Extra.h` and on top of each file) can change without being noticed. If the game's functions moved but players 5 to 9
    misbehave, look there first.
 
-On 30 Dec 2026 all 128 Halo 3 addresses were found again in a faked update, except the one it broke on purpose.
+On 31 Dec 2026 every address of all four games was found again in a faked update, except the few it broke on purpose.
+
+## Halo: CE and Halo 2
+Four play in multiplayer, joining like anywhere else. In Halo: CE the game sets
+up all four but counts one, so its count is held at the number of players (`halo1/hotjoin.cpp`).
+
+More than four isn't blocked, but it's a job of its own for each. They are older engines: what belongs to a player is
+spread over plain global variables instead of blocks in one game state, so neither the banks nor the matching tools below
+carry over. In Halo: CE some 200 functions use the main ones. The way would be the same: copies of those variables,
+swapped in while the game's own functions run again.
 
 ## Another game
-The seats, menus, controllers and settings are ready; a game's part is what `extra/` is for Halo 3. In this order, each
-step showing whether to go on:
-1. Find the game state and the per-user blocks: control, player mapping, camera, arms, HUD.
-2. Draw a fifth view, with any camera, after the game's four (`Views.cpp`).
-3. Add a body with the game's own "new player", and feed it a controller (`Players.cpp`, `Control.cpp`).
-4. Arms, HUD, then effects, sound, rumble.
+The seats, menus, controllers and settings are ready; a game's part is what `extra/` is for the four. ODST is Halo 3's
+engine, so it's the next one, and needs to be installed first.
 
-Tell the seats that the game hosts them with `Extra::Host()` each frame, and they open up to nine. ODST is closest to
-Halo 3, then Reach. None has been looked at beyond its headers, which also say four local players.
+1. `python tools/re/state.py halo3 odst` names each part of both games' state side by side: the per-user blocks.
+2. `python tools/re/kin.py halo3 odst --named` says where each known address of Halo 3 is in the other, and how sure it is.
+   `align.py` finds the places inside functions, and `align.py ... --changed-all` the sizes that changed. `game.py` shows a
+   function with everything known written beside it. They guess; look at both before using one.
+3. Copy the nearest game's `extra/`, put in the new numbers, and tell the seats the game hosts them (`Extra::Host()`).
+   Views first, then bodies and control, arms, HUD, effects, sound, rumble; each shows whether to go on.
+4. Add the game to `SignsIn` (`src/mcc/splitscreen/Splitscreen.cpp`), or nobody can drop in during a match.
 
 ## Testing without nine people
 `-DALPHARING_TEST=ON` builds a DLL that takes controllers from a file (`src/input/TestPads.h`) and reports where each
 player looks and which motors run:
 `BUILD=build/test-xwin CMAKE_ARGS=-DALPHARING_TEST=ON tools/build-linux.sh`. The normal build has none of it.
 
-Checked that way, and with nine virtual controllers through Steam: every controller moves and rumbles for its own player
-only; joining, leaving and coming back during a match; unplugging all and plugging them in again; team, look speed,
-inversion and buttons changed during a match; a second match on another map; the fight above.
+Checked that way, in all four games: every controller turns, walks and rumbles its own player only; a fight, leaving the
+match and a second one with a fight; a player in the middle and the last one leaving and coming back during a match (Halo 3
+the day before); in Reach, Halo 4 and Halo 2 Anniversary also seven players dropping in one by one. And
+ten minutes of fighting in Halo 3: 95 frames a second on average, 72 in the slowest two seconds.
+
+In Halo 3 also with nine virtual controllers through Steam, unplugging all and plugging them in again, and changing team,
+look speed, inversion and buttons during a match.
+
+In Halo: CE and Halo 2, four players: each controller turns its own view, a minute and a half of running about and shooting,
+dropping in, a second match, and in CE leaving and coming back.
