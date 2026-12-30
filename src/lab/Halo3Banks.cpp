@@ -42,7 +42,10 @@ namespace Lab::Banks {
     bool Drawn(unsigned char* tls, Bank& bank) {
         unsigned char tag = (*(unsigned char**)(tls + kBlocks[0].slot))[kTag];
         std::lock_guard<std::mutex> lock(s_mutex);
-        if (!tag || s_tags[tag % kKept] != tag) return false;
+        if (!tag || s_tags[tag % kKept] != tag) {
+            if (auto lab = Lab::Get()) lab->log[13] = tag, lab->log[14] = s_tags[tag % kKept];
+            return false;
+        }
         memcpy(&bank, &s_kept[tag % kKept], sizeof(bank));
         return true;
     }

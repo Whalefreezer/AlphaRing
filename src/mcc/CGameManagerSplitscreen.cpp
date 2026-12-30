@@ -1,3 +1,4 @@
+#include "lab/Lab.h"
 #include "CGameManager.h"
 
 #include "common.h"
@@ -208,7 +209,18 @@ bool CGameManager::get_key_state(CGameManager *self, DWORD index, input_data_t *
         delta_time = fminf(fmaxf(MCC::DeltaTime(v1 >= v2 ? v2 : v1) * 1000.0,0.1), 1000.0);
         device_manager->qpc = qpc;
     } else {
-        if ((p_device = get_controller(index)) == nullptr) {
+        p_device = get_controller(index);
+#ifdef ALPHARING_LAB
+        // A seat lent to someone else's controller (lab/Lab.cpp): MCC makes a device only for a controller it found
+        // itself, and doesn't look for new ones during a game.
+        if (auto profile = get_profile(index); !p_device && profile && device_manager &&
+            Lab::Lent(profile->controller_index)) {
+            device_manager->table->add_new_device(device_manager, profile->controller_index);
+            p_device = get_controller(index);
+            MATCH_LOG("input player={} device made for a lent seat: {}", index, p_device != nullptr);
+        }
+#endif
+        if (p_device == nullptr) {
             if (log_device)
                 MATCH_LOG("input player={} has no controller (controller_index={})", index,
                           get_profile(index) ? get_profile(index)->controller_index : -1);

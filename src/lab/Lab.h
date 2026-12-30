@@ -27,7 +27,9 @@ namespace Lab {
         int bodies;              // players to have beyond the game's four seats
         int seats;               // views of the game's own
         unsigned seen;           // tick count when a frame was last drawn
-        int spare[7];
+        int off;                 // 1: extra views share the renderer's memory with players 1-4 (they flicker)
+        int skip;                // every so many frames, act as if the second bank weren't there
+        int spare[5];
         // +0x108: measurements
         long long frames;        // drawn
         long long ticks;         // of the last frame, start to start
@@ -46,6 +48,7 @@ namespace Lab {
     Shared* Get();
     bool ByHand();
     void NewMatch();
+    bool Lent(int pad); // a seat without a controller of its own, which one has moved to
 
     inline int Columns(const Shared& lab) { return lab.grid == 1 ? 3 : lab.grid; }
 

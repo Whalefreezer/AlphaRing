@@ -4,6 +4,7 @@
 
 #include <cstdlib>
 #include <cstring>
+#include "input/Input.h"
 
 namespace Lab {
     static bool s_file = false;
@@ -46,16 +47,20 @@ namespace Lab {
     static SRWLOCK s_lock = SRWLOCK_INIT;
     static int s_drives[4] = {0, 1, 2, 3}; // the player each controller plays: a seat 0-3, or 4-7 beyond them
     static bool s_down[4];
+    static bool s_lent[4];      // seats a controller moved to in this match
+    static DWORD s_missed[4];   // when the seat's own controller was last found missing
 
     void NewMatch() {
         if (!ByHand()) return;
         auto lab = Get();
         AcquireSRWLockExclusive(&s_lock);
         lab->bodies = lab->extras = lab->grid = 0;
-        for (int i = 0; i < 4; ++i) s_drives[i] = i;
+        for (int i = 0; i < 4; ++i) s_drives[i] = i, s_lent[i] = false;
         memset(lab->pad + 4, 0, sizeof(XINPUT_GAMEPAD) * 4);
         ReleaseSRWLockExclusive(&s_lock);
     }
+
+    bool Lent(int pad) { return pad >= 0 && pad < 4 && s_lent[pad] && GetTickCount() - Get()->seen < 3000; }
 
     // The two combos, and the state for the player each controller plays.
     static void Drive(DWORD pad, XINPUT_GAMEPAD& now) {
@@ -75,6 +80,7 @@ namespace Lab {
                 at = (at >= 4 ? seats + at - 4 : at) + 1;
                 if (at >= total) at = 0;
                 s_drives[pad] = at < seats ? at : 4 + at - seats;
+                if (at < seats && at != (int)pad) s_lent[at] = true, AlphaRing::Input::RequestPadRescan();
             }
         }
         s_down[pad] = down;
@@ -84,8 +90,17 @@ namespace Lab {
     DWORD WINAPI GetState(DWORD pad, XINPUT_STATE* state) noexcept {
         if (!state || pad >= 4) return ERROR_DEVICE_NOT_CONNECTED;
         XINPUT_GAMEPAD now{};
-        DWORD result = Read(pad, now);
-        if (result != ERROR_SUCCESS) return result;
+        // A seat without a controller of its own, lent to one that moved there: it counts as having one, at rest when
+        // nobody plays it, for as long as the match is drawn. (One that came and went would be a controller unplugged.)
+        // Its own is asked for only now and then: asking for one that isn't there takes long.
+        DWORD ticks = GetTickCount();
+        bool lent = Lent(pad);
+        DWORD result = lent && ticks - s_missed[pad] < 1000 ? ERROR_DEVICE_NOT_CONNECTED : Read(pad, now);
+        if (result != ERROR_SUCCESS) {
+            if (!lent) return result;
+            if (ticks - s_missed[pad] >= 1000) s_missed[pad] = ticks;
+            now = {};
+        }
 
         AcquireSRWLockExclusive(&s_lock);
         if (ByHand()) {

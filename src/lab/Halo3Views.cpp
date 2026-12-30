@@ -5,6 +5,8 @@
 // Step 1: views beyond the game's four, drawn in the same frame. The renderer (OFFSET_HALO3_PF_RENDER) sets up one view
 // object per player, then prepares and draws each. After the last one this sets one of those objects up again with
 // another camera and another rectangle, draws it, and puts it back.
+#include <algorithm>
+#include <intrin.h>
 #include "mcc/module/entry/halo3/halo3.h"
 
 namespace Halo3::Entry::LabViews {
@@ -28,13 +30,65 @@ namespace Halo3::Entry::LabViews {
         return {x / n, y / n, (x + 1) / n, (y + 1) / n, 3};
     }
 
+    // What the renderer remembers of a user from one frame to the next, and it knows only four: whether each wall piece
+    // and each light was hidden when it last asked the graphics card. Players five to eight have a set of their own; with
+    // one set, what is hidden from player 5 went missing now and then for player 1.
+    namespace Memory {
+        constexpr int kEntries = 0xFFD, kKeys = kEntries * 4, kUsers = 4, kLights = 0x100;
+        constexpr int kQueryNew = 0x2AB6D4, kDevice = 0x46BB830; // void ({_, query*}*): makes the query anew
+        struct Part { int at, size; };
+        constexpr Part kWalls{0xAB37A0, 0x147CC}, // 16 bytes an entry, with its query; who has it (FFFFFFFF: free); a bit for
+                                                  // each entry a user has; how many
+                       kLight{0xAC7F90, 0x2C08 * kUsers}, // a user's: how many, entries of 0x28 bytes, two tables of indices
+                       kNeeds{0x46BBAE0, 8}, kNeeded{0x46BBAF0, 4 * kUsers}; // what the last view drew needs; each user's
+        constexpr Part kParts[] = {kWalls, kLight, kNeeds, kNeeded};
+        alignas(16) static unsigned char s_walls[kWalls.size], s_light[kLight.size], s_needs[kNeeds.size], s_needed[kNeeded.size];
+        static unsigned char* const s_other[] = {s_walls, s_light, s_needs, s_needed};
+        static void* s_device = nullptr;
+
+        static void Swap(__int64 module) {
+            for (int i = 0; i < 4; ++i) {
+                auto own = (unsigned char*)(module + kParts[i].at);
+                std::swap_ranges(own, own + kParts[i].size, s_other[i]);
+            }
+        }
+
+        // Outside of a swap. As the game does when it has a new device; the queries stay for as long as that.
+        static void Ready(__int64 module) {
+            auto device = *(void**)(module + kDevice);
+            if (device == s_device) return;
+            auto query = (void (*)(void*))(module + kQueryNew); // lets go of the one there
+            for (int i = 0; i < kEntries; ++i) {
+                memset(s_walls + i * 16, 0, 8);
+                query(s_walls + i * 16);
+            }
+            memset(s_walls + kEntries * 16, 0xFF, kKeys);
+            memset(s_walls + kEntries * 16 + kKeys, 0, kWalls.size - kEntries * 16 - kKeys);
+            for (int u = 0; u < kUsers; ++u) {
+                auto light = s_light + u * 0x2C08;
+                *(int*)light = 0;
+                for (int i = 0; i < kLights; ++i) query(light + i * 0x28 + 0x10);
+                memset(light + 0x2808, 0, 0x200), memset(light + 0x2A08, 0xFF, 0x200);
+            }
+            memset(s_needs, 0, sizeof(s_needs)), memset(s_needed, 0, sizeof(s_needed));
+            s_device = device;
+        }
+    }
+
+    static Lab::Banks::Bank s_second;
+    static int s_extras = 0; // this frame's, whatever the switch says by the time they are drawn
+    static bool s_banked = false, s_draws = false; // this frame: the players beyond the seats are at hand; are drawn
+
     static long long Now() { LARGE_INTEGER t; QueryPerformanceCounter(&t); return t.QuadPart; }
 
-    // Called once a frame, before the views are set up.
+    // Called by the renderer once a frame, before the views are set up. (By others too, at any time: the grid must not
+    // change under a frame being drawn.)
+    constexpr int kRenderCount = 0x18561A; // where the renderer's call returns to
     Halo3Entry(entry_count, OFFSET_VIEW_COUNT, int*, view_count, int* out) {
         auto result = ((view_count_t)entry_count.m_pOriginal)(out);
         __int64 module = entry_count.m_target - entry_count.m_offset;
-        if (auto lab = Lab::Get()) {
+        if (auto lab = Lab::Get(); lab && (__int64)_ReturnAddress() == module + kRenderCount) {
+            s_extras = lab->extras < Lab::kExtras ? lab->extras : Lab::kExtras;
             static long long s_last;
             LARGE_INTEGER f; QueryPerformanceFrequency(&f);
             long long now = Now();
@@ -61,7 +115,17 @@ namespace Halo3::Entry::LabViews {
     // The game marks its last view, and that view's drawing acts on it: the mark belongs to the last extra one.
     Halo3Entry(entry_prepare, OFFSET_VIEW_PREPARE, void, view_prepare, unsigned char* view, int index) {
         auto lab = Lab::Get();
-        if (lab && lab->extras > 0 && !s_drawing) view[0x2814] = 0;
+        if (!s_drawing && index == 0) {
+            auto tls = Lab::Banks::GameData(entry_prepare.m_target - entry_prepare.m_offset);
+            s_draws = lab && s_extras > 0;
+            if (s_draws) {
+                s_banked = Lab::Banks::Drawn(tls, s_second) && !(lab->skip > 0 && lab->frames % lab->skip == 0);
+                ++lab->log[s_banked ? 11 : 12];
+                // Not there for a frame: what these views showed last stays, rather than another player's picture.
+                if (!s_banked && lab->bodies > 0) s_draws = false;
+            }
+        }
+        if (s_draws && !s_drawing) view[0x2814] = 0;
         ((view_prepare_t)entry_prepare.m_pOriginal)(view, index);
     }
 
@@ -76,7 +140,7 @@ namespace Halo3::Entry::LabViews {
             return;
         }
         lab->seats = *(int*)(view + 0x27EC), lab->seen = GetTickCount();
-        if (lab->extras <= 0) return;
+        if (!s_draws) return;
 
         __int64 module = entry_draw.m_target - entry_draw.m_offset;
         auto views = (unsigned char*)(module + OFFSET_VIEWS);
@@ -88,11 +152,10 @@ namespace Halo3::Entry::LabViews {
 
         // Players five to eight are drawn as users 0 to 3, with their bank in place of the first. This thread's game state
         // is a copy the game renews each frame, so nothing need be kept but what the views keep themselves (exposure).
-        static Lab::Banks::Bank s_first, s_second;
+        static Lab::Banks::Bank s_first;
         static unsigned char s_view_first[0xDA0], s_view_second[0xDA0];
         static bool s_has_view = false;
-        bool banked = Lab::Banks::Drawn(tls, s_second);
-        ++lab->log[banked ? 11 : 12];
+        bool banked = s_banked;
         auto kept = *(unsigned char**)(tls + 0x510);
         if (banked) {
             Lab::Banks::Save(tls, s_first);
@@ -100,9 +163,12 @@ namespace Halo3::Entry::LabViews {
             Lab::Banks::Load(tls, s_second);
             if (s_has_view) memcpy(kept, s_view_second, sizeof(s_view_second));
         }
+        Memory::Ready(module);
+        bool apart = !lab->off;
+        if (apart) Memory::Swap(module);
         DWORD old;
         VirtualProtect(table, sizeof(Region) * 4, PAGE_READWRITE, &old);
-        int count = lab->extras < Lab::kExtras ? lab->extras : Lab::kExtras;
+        int count = s_extras;
         for (int i = 0; i < count; ++i) {
             int seat = banked && i < 4 ? i : 0;
             auto own = views + seat * kViewSize;
@@ -126,6 +192,7 @@ namespace Halo3::Entry::LabViews {
             memcpy(own, s_saved, kViewSize);
             table[seat] = saved;
         }
+        if (apart) Memory::Swap(module);
         if (banked) {
             memcpy(s_view_second, kept, sizeof(s_view_second)), s_has_view = true;
             memcpy(kept, s_view_first, sizeof(s_view_first));
