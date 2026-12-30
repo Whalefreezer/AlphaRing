@@ -377,4 +377,11 @@ const OffsetPatterns kHalo3Patterns[] = {
     {&OFFSET_HALO3_PF_TO_LOCAL, 0x120c9c, Code, {
         At("48 83 EC 18 F3 0F 10 09 F3 0F 10 15 ?? ?? ?? ?? 0F 2E CA F3 0F 10 2A F3 0F 10 62 04 0F 29 34 24", 0x0),
         Rel("89 45 C0 E8 ?? ?? ?? ?? F3 0F 10 7C 24 30 F3 0F 10 74 24 34", 0x4, 0x8, 0x0)}},
+    {&OFFSET_HALO3_PF_PLAYERS_OBJECT_GONE, 0xec3ec, Code, {
+        At("4C 8B DC 49 89 5B 08 49 89 6B 10 49 89 73 18 57 48 83 EC 40 8B 15 ?? ?? ?? ?? 83 CD FF", 0x0)}},
+    {&OFFSET_HALO3_PF_DIRECTOR_OBJECT_GONE, 0x1316a0, Code, {
+        At("48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 57 48 83 EC 20 8B 15 ?? ?? ?? ?? 8B F9 65 48 8B 04 25 58 00 00 00 33 DB", 0x0)}},
+    {&OFFSET_HALO3_PF_PLAYER_PLACE, 0xe396c, Code, {
+        At("48 89 5C 24 08 57 48 83 EC 20 44 8B 05 ?? ?? ?? ?? 48 8B DA 65 48 8B 04 25 58 00 00 00 41 B9 10 00 00 00", 0x0),
+        Rel("E8 ?? ?? ?? ?? 40 F6 DD C6 44 24 28 00 4D 8B CD 4C 8B C6 48 1B D2", 0x1, 0x5, 0x0)}},
 };
