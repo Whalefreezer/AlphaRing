@@ -22,6 +22,8 @@ namespace AlphaRing::Input::TestPads {
         return s_shared;
     }
 
+    bool Plays() { return Get() && !(Get()->pads & kReal); }
+
     DWORD Read(DWORD pad, XINPUT_STATE* state) {
         static XINPUT_GAMEPAD s_last[MCC::Splitscreen::kMaxPads];
         static DWORD s_packet[MCC::Splitscreen::kMaxPads];

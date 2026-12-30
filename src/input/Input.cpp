@@ -23,7 +23,7 @@ using MCC::Splitscreen::kMaxPads;
 // Where every controller's state comes from: XInput for its four, Steam's devices for the rest.
 static DWORD ReadPad(DWORD pad, XINPUT_STATE* state) {
 #ifdef ALPHARING_TEST
-    if (AlphaRing::Input::TestPads::Get()) return AlphaRing::Input::TestPads::Read(pad, state);
+    if (AlphaRing::Input::TestPads::Plays()) return AlphaRing::Input::TestPads::Read(pad, state);
 #endif
     if (pad < XUSER_MAX_COUNT) return g_pXInputGetState ? g_pXInputGetState(pad, state) : ERROR_DEVICE_NOT_CONNECTED;
     return AlphaRing::Input::SteamPads::Read((int)pad, state) ? ERROR_SUCCESS : ERROR_DEVICE_NOT_CONNECTED;
@@ -253,7 +253,7 @@ namespace AlphaRing::Input {
 #ifdef ALPHARING_TEST
         if (auto test = TestPads::Get()) {
             if (dwUserIndex < kMaxPads) test->rumble[dwUserIndex] = *pVibration;
-            return;
+            if (TestPads::Plays()) return;
         }
 #endif
         if (dwUserIndex >= XUSER_MAX_COUNT) SteamPads::Vibrate((int)dwUserIndex, *pVibration);

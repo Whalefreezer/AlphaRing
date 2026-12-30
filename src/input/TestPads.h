@@ -13,7 +13,7 @@
 namespace AlphaRing::Input::TestPads {
     struct Shared {
         unsigned magic; // 'ART1' once the game has the file
-        unsigned pads;  // connected, a bit each
+        unsigned pads;  // connected, a bit each; kReal: leave the controllers alone, only tell what the game did
         XINPUT_GAMEPAD pad[MCC::Splitscreen::kMaxPads];
         // +0xC8, written by the game's modules (halo3/extra):
         int seats, extras;        // views drawn: the game's own, and beyond them
@@ -26,7 +26,9 @@ namespace AlphaRing::Input::TestPads {
         XINPUT_VIBRATION rumble[MCC::Splitscreen::kMaxPads]; // +0x980: what each controller was last told
     };
 
+    constexpr unsigned kReal = 1u << 31;
     Shared* Get(); // null without the file
+    bool Plays();  // it stands in for the controllers
     DWORD Read(DWORD pad, XINPUT_STATE* state);
 }
 
