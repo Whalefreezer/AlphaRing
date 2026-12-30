@@ -203,3 +203,51 @@ DefOffset(OFFSET_HALOREACH_PF_VIEW_TO_SCREEN_4, 0x252488) // void (int)
 DefOffset(OFFSET_HALOREACH_PF_VIEW_TO_SCREEN_5, 0x252020) // bool (int shader, int, int, int, long long)
 DefOffset(OFFSET_HALOREACH_PF_VIEW_TO_SCREEN_6, 0x27378C) // void (int, int, const float place[4], const float from[4])
 DefOffset(OFFSET_HALOREACH_RENDER_VIEW_COPY_RETURN, 0xC384A) // where the renderer's own call to it returns
+// ... what happens to a player reaches their user
+DefOffset(OFFSET_HALOREACH_PF_NEXT_USER, 0x54044)        // bool ({player, user}*) - the next user who has the player
+DefOffset(OFFSET_HALOREACH_NEXT_USER_RETURN_SPAWN_1, 0x4B2E0) // where these ask it for the first, and the next
+DefOffset(OFFSET_HALOREACH_NEXT_USER_RETURN_SPAWN_2, 0x4B318)
+DefOffset(OFFSET_HALOREACH_NEXT_USER_RETURN_HUD, 0x4985F)     // the HUD is reset
+DefOffset(OFFSET_HALOREACH_NEXT_USER_RETURN_CAMERA, 0xC4C68)  // the camera turns with a new body
+DefOffset(OFFSET_HALOREACH_NEXT_USER_RETURN_MESSAGE, 0xD3A8E) // text on the HUD
+DefOffset(OFFSET_HALOREACH_NEXT_USER_RETURN_DEATH, 0x104A21)
+DefOffset(OFFSET_HALOREACH_NEXT_USER_RETURN_EFFECT_1, 0x1204C4) // an effect's screen flash, shake, rumble
+DefOffset(OFFSET_HALOREACH_NEXT_USER_RETURN_EFFECT_2, 0x120514)
+DefOffset(OFFSET_HALOREACH_NEXT_USER_RETURN_SHAKE_1, 0x16279A)  // the same for damage
+DefOffset(OFFSET_HALOREACH_NEXT_USER_RETURN_SHAKE_2, 0x16282C)
+DefOffset(OFFSET_HALOREACH_NEXT_USER_RETURN_RUMBLE_1, 0x1B4B5B)
+DefOffset(OFFSET_HALOREACH_NEXT_USER_RETURN_RUMBLE_2, 0x1B4BA3)
+DefOffset(OFFSET_HALOREACH_NEXT_USER_RETURN_HURT, 0x488284)     // everyone's HUD hears who was hurt
+DefOffset(OFFSET_HALOREACH_PF_UNIT_HURT, 0x487394)       // void (int unit, damage*)
+DefOffset(OFFSET_HALOREACH_PF_UNIT_ZOOM_OFF, 0x485484)   // void (int unit, bool)
+DefOffset(OFFSET_HALOREACH_PF_PLAYER_SWAP_WEAPON, 0x50368) // bool (int player, which*)
+// ... first person arms
+DefOffset(OFFSET_HALOREACH_PF_FP_EVENT, 0x2B0FE8)        // void (int unit, int, int event, int hand) - fire, reload, melee...
+DefOffset(OFFSET_HALOREACH_PF_FP_HIDE, 0x2B0EE0)         // void (int unit, bool)
+DefOffset(OFFSET_HALOREACH_PF_FP_OBJECT_GONE, 0x2B0B14)  // void (int object) - a weapon or unit is deleted
+DefOffset(OFFSET_HALOREACH_PF_FP_POSE, 0xCF1A4)          // bool (int user, int weapon, int hand, node**, int* count) - between ticks
+DefOffset(OFFSET_HALOREACH_PF_FP_SWAY, 0xCF51C)          // bool (int user, node*) - what the arms do to the camera
+DefOffset(OFFSET_HALOREACH_PF_FP_DIRECTION, 0xCF408)     // bool (int user, int which, float out[3]) - likewise the aim
+DefOffset(OFFSET_HALOREACH_PV_INTERPOLATION, 0xC4D958)   // the store with the poses of the last ticks*
+DefOffset(OFFSET_HALOREACH_PV_INTERPOLATE, 0xB01604)     // char: movement is smoothed between ticks
+DefOffset(OFFSET_HALOREACH_PF_NODE_BLEND, 0xCDFFC)       // void (node* from, node* to, float, node* out)
+// ... effects, drawn for the eyes of one user or of nobody in particular (-1)
+DefOffset(OFFSET_HALOREACH_PF_FP_USER_WITH_WEAPON, 0x2AFCEC) // int (int weapon)
+DefOffset(OFFSET_HALOREACH_FP_MARKERS_HOLDER_RETURN, 0x2AFE29) // where the search for a marker on it asks that
+DefOffset(OFFSET_HALOREACH_PF_EFFECTS_FP_WEAPON, 0x11A3C0) // void (int user, int weapon, bool comes)
+DefOffset(OFFSET_HALOREACH_PF_PARTICLES_SORT, 0x1D4DB4)  // void (int user)
+DefOffset(OFFSET_HALOREACH_PF_EFFECTS_DRAW, 0x119008)    // void (int user, int pass)
+DefOffset(OFFSET_HALOREACH_PF_CAMERA_OF_USER, 0xC84EC)   // camera* (int user)
+DefOffset(OFFSET_HALOREACH_PV_SORTING_CAMERA, 0x4E30730) // camera*: the one particles are sorted for
+// ... sound
+DefOffset(OFFSET_HALOREACH_PV_SOUND_STATE, 0xC1A3E8)     // the sound state*, with an ear for each user
+DefOffset(OFFSET_HALOREACH_PF_SOUND_NEAREST, 0x28EFC)    // int (source*, float nearest, float farthest, float* distance) - an ear, or -1
+DefOffset(OFFSET_HALOREACH_PF_SOUND_DISTANCE, 0x29114)   // float (int ear, source*) - squared
+DefOffset(OFFSET_HALOREACH_PF_SOUND_PLACE, 0x66678)      // void () - takes the list of sounds and where each is
+DefOffset(OFFSET_HALOREACH_PV_SOUND_PLACES, 0x27A81E0)   // ... that list
+DefOffset(OFFSET_HALOREACH_PV_ACTIVE_BSPS, 0x4E2FB2C)    // unsigned: the parts of the map that are loaded, a bit each
+DefOffset(OFFSET_HALOREACH_PF_AXES, 0xA7BEC)             // void (matrix*, const vector* forward, const vector* up)
+DefOffset(OFFSET_HALOREACH_PF_TO_LOCAL, 0xA8F7C)         // void (const matrix*, const vector*, vector* out)
+// ... shader constants
+DefOffset(OFFSET_HALOREACH_PF_CONSTANTS_WRITE, 0x270FBC) // void (buffer*, int offset, const void*, int size)
+DefOffset(OFFSET_HALOREACH_PV_CONSTANT_BUFFERS, 0x29F5A70) // 0x30 bytes each: +8 the contents, +0x18 ID3D11Buffer*

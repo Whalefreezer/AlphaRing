@@ -13,6 +13,7 @@
 
 namespace EXTRA_NAMESPACE {
     enum Slot {
+        SlotObjects = 0x10,    // data array; the objects at its +0x50
         SlotPlayers = 0x18,    // data array; the players at its +0x50
         SlotGame = 0x48,       // game globals: +0x10 the game type, +0x2D8 the players' options
         SlotTick = 0x70,       // which ticks' poses are the newest, and how far between them this frame is

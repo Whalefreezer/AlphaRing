@@ -30,8 +30,8 @@ inline void* EmitCode(std::initializer_list<std::pair<const void*, size_t>> piec
 using PreservedDetour = __int64 (*)(void* rcx, void* rdx, void* r8, void* r9, __int64 return_address);
 
 // Code to hook in the detour's place: it saves every volatile register but rax and xmm0, calls `detour`,
-// restores them and returns what the detour returned.
-inline void* PreservingThunk(const void* detour) {
+// restores them and returns what the detour returned. keep_xmm0: that's in rax, and xmm0 is restored too.
+inline void* PreservingThunk(const void* detour, bool keep_xmm0 = false) {
     static const unsigned char kBefore[] = {
         0x51,                                     // push rcx
         0x52,                                     // push rdx
@@ -39,24 +39,30 @@ inline void* PreservingThunk(const void* detour) {
         0x41, 0x51,                               // push r9
         0x41, 0x52,                               // push r10
         0x41, 0x53,                               // push r11
-        0x48, 0x81, 0xEC, 0x88, 0, 0, 0,          // sub rsp, 0x88     (shadow space, 5th argument, xmm1-5)
+        0x48, 0x81, 0xEC, 0x98, 0, 0, 0,          // sub rsp, 0x98     (shadow space, 5th argument, xmm1-5, xmm0)
         0xF3, 0x0F, 0x7F, 0x4C, 0x24, 0x30,       // movdqu [rsp+0x30], xmm1
         0xF3, 0x0F, 0x7F, 0x54, 0x24, 0x40,       // movdqu [rsp+0x40], xmm2
         0xF3, 0x0F, 0x7F, 0x5C, 0x24, 0x50,       // movdqu [rsp+0x50], xmm3
         0xF3, 0x0F, 0x7F, 0x64, 0x24, 0x60,       // movdqu [rsp+0x60], xmm4
         0xF3, 0x0F, 0x7F, 0x6C, 0x24, 0x70,       // movdqu [rsp+0x70], xmm5
-        0x48, 0x8B, 0x84, 0x24, 0xB8, 0, 0, 0,    // mov rax, [rsp+0xB8] (the return address) ...
+        0xF3, 0x0F, 0x7F, 0x84, 0x24, 0x80, 0, 0, 0, // movdqu [rsp+0x80], xmm0
+        0x48, 0x8B, 0x84, 0x24, 0xC8, 0, 0, 0,    // mov rax, [rsp+0xC8] (the return address) ...
         0x48, 0x89, 0x44, 0x24, 0x20,             // mov [rsp+0x20], rax ... as the 5th argument
         0x48, 0xB8,                               // mov rax, detour
     };
-    static const unsigned char kAfter[] = {
+    static const unsigned char kCall[] = {
         0xFF, 0xD0,                               // call rax
+    };
+    static const unsigned char kXmm0[] = {
+        0xF3, 0x0F, 0x6F, 0x84, 0x24, 0x80, 0, 0, 0, // movdqu xmm0, [rsp+0x80]
+    };
+    static const unsigned char kAfter[] = {
         0xF3, 0x0F, 0x6F, 0x4C, 0x24, 0x30,       // movdqu xmm1, [rsp+0x30]
         0xF3, 0x0F, 0x6F, 0x54, 0x24, 0x40,       // movdqu xmm2, [rsp+0x40]
         0xF3, 0x0F, 0x6F, 0x5C, 0x24, 0x50,       // movdqu xmm3, [rsp+0x50]
         0xF3, 0x0F, 0x6F, 0x64, 0x24, 0x60,       // movdqu xmm4, [rsp+0x60]
         0xF3, 0x0F, 0x6F, 0x6C, 0x24, 0x70,       // movdqu xmm5, [rsp+0x70]
-        0x48, 0x81, 0xC4, 0x88, 0, 0, 0,          // add rsp, 0x88
+        0x48, 0x81, 0xC4, 0x98, 0, 0, 0,          // add rsp, 0x98
         0x41, 0x5B,                               // pop r11
         0x41, 0x5A,                               // pop r10
         0x41, 0x59,                               // pop r9
@@ -65,7 +71,8 @@ inline void* PreservingThunk(const void* detour) {
         0x59,                                     // pop rcx
         0xC3,                                     // ret
     };
-    return EmitCode({{kBefore, sizeof(kBefore)}, {&detour, sizeof(void*)}, {kAfter, sizeof(kAfter)}});
+    return EmitCode({{kBefore, sizeof(kBefore)}, {&detour, sizeof(void*)}, {kCall, sizeof(kCall)},
+                     {kXmm0, keep_xmm0 ? sizeof(kXmm0) : 0}, {kAfter, sizeof(kAfter)}});
 }
 
 // The detour of a point inside a function: code to hook there that saves every volatile register, calls
@@ -127,5 +134,5 @@ inline void* MidFunctionThunk(void (*detour)(char* locals), void* const* resume,
 // PreservedDetour's (the register arguments, then the caller's return address).
 #define PreservedEntry(name, set, offset, pDetour, ...) \
     __int64 pDetour(__VA_ARGS__); \
-    ::Entry name(set, offset, PreservingThunk((const void*)&pDetour), entry_feature); \
+    ::Entry name(set, offset, PreservingThunk((const void*)&pDetour, true), entry_feature); \
     __int64 pDetour(__VA_ARGS__)
