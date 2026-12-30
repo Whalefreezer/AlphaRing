@@ -10,6 +10,7 @@
 #include "global/Global.h"
 #include "input/Input.h"
 #include "input/MenuConfig.h"
+#include "lab/Lab.h"
 #include "mcc/CGameGlobal.h"
 #include "mcc/CGameManager.h"
 #include "mcc/CGamepadMapping.h"
@@ -104,6 +105,9 @@ namespace MCC::Guide {
             bool connected = AlphaRing::Input::GetXInputGetState(i, &state);
             pad.arrived = connected && !pad.connected;
             pad.connected = connected;
+#ifdef ALPHARING_LAB
+            if (!Lab::Lent(i)) // a seat someone else's controller played for a while: nothing is lost when it leaves
+#endif
             if (connected) pad.lost_at = now;
             const auto& g = state.Gamepad;
             int x = (g.wButtons & XINPUT_GAMEPAD_DPAD_LEFT) || g.sThumbLX < -kStick ? -1

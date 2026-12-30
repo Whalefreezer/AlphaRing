@@ -7,6 +7,7 @@
 // another camera and another rectangle, draws it, and puts it back.
 #include <algorithm>
 #include <intrin.h>
+#include <d3d11.h>
 #include "mcc/module/entry/halo3/halo3.h"
 
 namespace Halo3::Entry::LabViews {
@@ -80,6 +81,55 @@ namespace Halo3::Entry::LabViews {
     static bool s_banked = false, s_draws = false; // this frame: the players beyond the seats are at hand; are drawn
 
     static long long Now() { LARGE_INTEGER t; QueryPerformanceCounter(&t); return t.QuadPart; }
+
+    // How bright a view turned out is read back three frames later, from one of 16 textures all views take in turn: enough
+    // for four views, not for six. So what is kept for reading is the view's own: three for each of eight.
+    namespace Exposure {
+        DefOffset(OFFSET_ADAPT, 0x287288)     // void (settings*, exposure*, flags, 4 floats): reads the oldest
+        DefOffset(OFFSET_KEEP, 0x287634)      // void (exposure*, int surface): copies the surface to be read later
+        DefOffset(OFFSET_READABLE, 0x2A2258)  // ID3D11Resource* (texture*): the texture's copy the CPU can read
+        constexpr int kSize = 0x368, kNext = 0x110;
+
+        static ID3D11Texture2D* s_own[2][4][3];
+        static void* s_device = nullptr;
+        static thread_local ID3D11Texture2D** s_slot = nullptr; // while one of the two runs: the view's own
+        static thread_local bool s_keeps = false;
+
+        static ID3D11Texture2D** Slot(__int64 module, unsigned char* exposure) {
+            if (auto device = *(void**)(module + Memory::kDevice); device != s_device) {
+                for (auto& bank : s_own) for (auto& user : bank) for (auto& texture : user)
+                    if (texture) texture->Release(), texture = nullptr;
+                s_device = device;
+            }
+            auto at = exposure - *(unsigned char**)(Lab::Banks::GameData(module) + 0x510);
+            int next = *(int*)(exposure + kNext);
+            return at >= 0 && at < 4 * kSize && next >= 0 && next < 3 ? &s_own[s_drawing][at / kSize][next] : nullptr;
+        }
+
+        Halo3Entry(entry_readable, OFFSET_READABLE, ID3D11Resource*, readable, void* texture) {
+            auto theirs = ((readable_t)entry_readable.m_pOriginal)(texture);
+            if (!s_slot) return theirs;
+            if (!*s_slot && s_keeps && theirs) { // made like the game's
+                D3D11_TEXTURE2D_DESC desc;
+                ((ID3D11Texture2D*)theirs)->GetDesc(&desc);
+                ((ID3D11Device*)s_device)->CreateTexture2D(&desc, nullptr, s_slot);
+            }
+            return *s_slot ? *s_slot : theirs;
+        }
+
+        Halo3Entry(entry_adapt, OFFSET_ADAPT, void, adapt, void* settings, unsigned char* exposure, unsigned flags,
+                   float a, float b, float c, float d) {
+            s_slot = Slot(entry_adapt.m_target - entry_adapt.m_offset, exposure), s_keeps = false;
+            ((adapt_t)entry_adapt.m_pOriginal)(settings, exposure, flags, a, b, c, d);
+            s_slot = nullptr;
+        }
+
+        Halo3Entry(entry_keep, OFFSET_KEEP, void, keep, unsigned char* exposure, int surface) {
+            s_slot = Slot(entry_keep.m_target - entry_keep.m_offset, exposure), s_keeps = true;
+            ((keep_t)entry_keep.m_pOriginal)(exposure, surface);
+            s_slot = nullptr;
+        }
+    }
 
     // Called by the renderer once a frame, before the views are set up. (By others too, at any time: the grid must not
     // change under a frame being drawn.)
