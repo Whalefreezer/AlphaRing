@@ -34,4 +34,17 @@ namespace EXTRA_NAMESPACE {
         if (walk == s_walk) Swap(Data(), s_home), s_walk = nullptr;
         return false;
     }
+
+    // Much here isn't a loop: it looks up a player's user, and does without if there's none. Those run with their bank in
+    // place.
+    template <class F> static auto InBankOf(int player, F&& run) {
+        if (player != kNone && t_bank < 0 && OnGameThread())
+            for (int b = 0; b < kBanks; ++b)
+                if (g_used[b] && g_banks[b].Map().users_of[player & 0xF]) {
+                    struct Home { ~Home() { Swap(Data(), -1); } } home;
+                    Swap(Data(), b);
+                    return run();
+                }
+        return run();
+    }
 }

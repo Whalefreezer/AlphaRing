@@ -27,4 +27,9 @@ namespace Halo3::Entry::Extra {
     Halo3Entry(entry_next, OFFSET_HALO3_PF_NEXT_USER, bool, next_user, Walk* walk) {
         return NextUser(walk, (__int64)_ReturnAddress() - Module(), (next_user_t)entry_next.m_pOriginal);
     }
+
+    // Put somewhere, facing some way: a spawn point, a teleporter's other end.
+    Halo3Entry(entry_facing, OFFSET_HALO3_PF_PLAYER_PLACE, void, player_place, int player, const void* forward) {
+        InBankOf(player, [&] { ((player_place_t)entry_facing.m_pOriginal)(player, forward); });
+    }
 }

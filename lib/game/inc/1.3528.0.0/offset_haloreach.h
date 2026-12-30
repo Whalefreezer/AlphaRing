@@ -265,3 +265,4 @@ DefOffset(OFFSET_HALOREACH_PV_D3D_DEVICE, 0x4E38878)     // ID3D11Device*
 DefOffset(OFFSET_HALOREACH_PF_PLAYERS_OBJECT_GONE, 0x522F8)
 DefOffset(OFFSET_HALOREACH_PF_DIRECTOR_OBJECT_GONE, 0xC527C)
 DefOffset(OFFSET_HALOREACH_PF_RUMBLE_OBJECT_GONE, 0x162308)
+DefOffset(OFFSET_HALOREACH_PF_PLAYER_PLACE, 0x45AF4) // void (int player, const float* forward, const float* up) - they face this way: spawn points, teleporters

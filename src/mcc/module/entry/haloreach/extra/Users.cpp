@@ -40,18 +40,6 @@ namespace HaloReach::Entry::Extra {
         return NextUser((Walk*)walk, caller - Module(), (bool(*)(Walk*))entry_next.m_pOriginal);
     }
 
-    // Much here isn't a loop: it looks up a player's user, and does without if there's none. Those run with their bank in
-    // place.
-    template <class F> static auto InBankOf(int player, F&& run) {
-        if (player != kNone && t_bank < 0 && OnGameThread())
-            for (int b = 0; b < kBanks; ++b)
-                if (g_used[b] && g_banks[b].Map().users_of[player & 0xF]) {
-                    struct Home { ~Home() { Swap(Data(), -1); } } home;
-                    Swap(Data(), b);
-                    return run();
-                }
-        return run();
-    }
     static int PlayerOf(int unit) {
         auto data = Data();
         if (unit == kNone || !data || !data[SlotObjects]) return kNone;
@@ -67,5 +55,10 @@ namespace HaloReach::Entry::Extra {
     }
     HaloReachEntry(entry_swap, OFFSET_HALOREACH_PF_PLAYER_SWAP_WEAPON, bool, player_swap_weapon, int player, void* swap) {
         return InBankOf(player, [&] { return ((player_swap_weapon_t)entry_swap.m_pOriginal)(player, swap); });
+    }
+
+    // Put somewhere, facing some way: a spawn point, a teleporter's other end.
+    HaloReachEntry(entry_facing, OFFSET_HALOREACH_PF_PLAYER_PLACE, void, player_place, int player, const void* forward, const void* up) {
+        InBankOf(player, [&] { ((player_place_t)entry_facing.m_pOriginal)(player, forward, up); });
     }
 }

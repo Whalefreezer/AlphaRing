@@ -362,3 +362,4 @@ struct halo3_teb_data_definition {
 // void (int object) - an object is deleted: what players aim at, their cameras
 DefOffset(OFFSET_HALO3_PF_PLAYERS_OBJECT_GONE, 0xEC3EC)
 DefOffset(OFFSET_HALO3_PF_DIRECTOR_OBJECT_GONE, 0x1316A0)
+DefOffset(OFFSET_HALO3_PF_PLAYER_PLACE, 0xE396C) // void (int player, const float* forward) - they face this way: spawn points, teleporters
