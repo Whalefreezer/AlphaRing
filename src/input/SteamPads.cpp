@@ -135,8 +135,13 @@ namespace AlphaRing::Input::SteamPads {
         gamepad.sThumbLY = flipped((SHORT)value(HID_USAGE_GENERIC_Y));
         gamepad.sThumbRX = (SHORT)value(HID_USAGE_GENERIC_RX);
         gamepad.sThumbRY = flipped((SHORT)value(HID_USAGE_GENERIC_RY));
-        gamepad.bLeftTrigger = (BYTE)(value(HID_USAGE_GENERIC_Z) * 255 / 32767);
-        gamepad.bRightTrigger = (BYTE)(value(HID_USAGE_GENERIC_RZ) * 255 / 32767);
+        // One that hasn't moved since its controller came back reads as INT_MIN: let go.
+        const auto trigger = [&](USAGE usage) -> BYTE {
+            LONG v = value(usage);
+            return v < 0 || v > 32767 ? 0 : (BYTE)(v * 255 / 32767);
+        };
+        gamepad.bLeftTrigger = trigger(HID_USAGE_GENERIC_Z);
+        gamepad.bRightTrigger = trigger(HID_USAGE_GENERIC_RZ);
     }
 
     static DWORD WINAPI Run(void*) {
@@ -164,9 +169,7 @@ namespace AlphaRing::Input::SteamPads {
                 auto& device = *devices[i];
                 DWORD got = 0;
                 bool there = GetOverlappedResult(device.file, &device.reading, &got, FALSE);
-                if (!there && GetLastError() == ERROR_IO_INCOMPLETE) {
-                    continue;
-                }
+                if (!there && GetLastError() == ERROR_IO_INCOMPLETE) continue;
                 XINPUT_GAMEPAD gamepad{};
                 if (there) {
                     Decode(device, gamepad);
