@@ -11,7 +11,7 @@
 #include <Xinput.h>
 
 namespace Lab {
-    constexpr int kPads = 16, kExtras = 5;
+    constexpr int kPads = 16, kPlayers = 9, kExtras = 8; // on a grid of 3x3; the most beyond the seats
 
     struct Shared {
         unsigned magic;          // 'LAB1' once the game has it
@@ -29,7 +29,10 @@ namespace Lab {
         unsigned seen;           // tick count when a frame was last drawn
         int off;                 // 1: extra views share the renderer's memory with players 1-4 (they flicker)
         int skip;                // every so many frames, act as if the second bank weren't there
-        int spare[5];
+        int deaf;                // 1: only players 1-4 hear, as in the game
+        int wasteful;            // 1: shader constants are sent again when they haven't changed, as in the game
+        int together;            // 1: player 2 hears from where player 1 is (to measure the extras' ears)
+        int spare[2];
         // +0x108: measurements
         long long frames;        // drawn
         long long ticks;         // of the last frame, start to start
@@ -43,7 +46,7 @@ namespace Lab {
     };
 
     struct Body { bool here; }; // a player beyond the four seats
-    extern Body g_bodies[4];
+    extern Body g_bodies[kExtras];
 
     Shared* Get();
     bool ByHand();

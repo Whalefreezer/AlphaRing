@@ -5,11 +5,11 @@
 #ifdef ALPHARING_LAB
 
 // Halo 3 keeps what belongs to a local player (control, camera, arms, HUD, and which player sits in which of the four
-// seats) in blocks of four in its game state. A second bank of those blocks holds players five to eight. The game's own
-// code runs again with that bank in place of the first, and never knows. The game state exists twice, for the thread
+// seats) in blocks of four in its game state. Further banks of those blocks hold the players beyond the seats. The game's
+// own code runs again with such a bank in place of its own, and never knows. The game state exists twice, for the thread
 // that runs the game and for the one that draws, so each can be swapped without the other seeing it.
 namespace Lab::Banks {
-    constexpr int kSeats = 4;
+    constexpr int kSeats = 4, kBanks = Lab::kExtras / kSeats;
 
     struct Block { int slot, from, size; }; // a pointer in the thread's game data, and the part behind it
     inline constexpr Block kBlocks[] = {
@@ -34,8 +34,17 @@ namespace Lab::Banks {
     void Save(unsigned char* tls, Bank& bank);
     void Load(unsigned char* tls, const Bank& bank);
 
-    // For the thread that draws: the second bank that belongs to the state it is drawing. False if there is none.
-    bool Drawn(unsigned char* tls, Bank& bank);
+    // For the thread that draws: the banks that belong to the state it is drawing. False if there are none.
+    bool Drawn(unsigned char* tls, Bank (&banks)[kBanks]);
+
+    // Whose bank is in place, for the calling thread: -1 the game's own.
+    extern thread_local int t_bank;
+}
+
+// What the players beyond the seats hear (Halo3Sound.cpp).
+namespace Lab::Sound {
+    void Frame(__int64 module);                                        // once a frame, before the others
+    void Listen(__int64 module, int extra, const unsigned char* observer); // observer: null if there's nobody
 }
 
 #endif

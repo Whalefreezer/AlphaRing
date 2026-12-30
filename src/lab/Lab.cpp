@@ -45,7 +45,7 @@ namespace Lab {
     }
 
     static SRWLOCK s_lock = SRWLOCK_INIT;
-    static int s_drives[4] = {0, 1, 2, 3}; // the player each controller plays: a seat 0-3, or 4-7 beyond them
+    static int s_drives[4] = {0, 1, 2, 3}; // the player each controller plays: a seat 0-3, or from 4 beyond them
     static bool s_down[4];
     static bool s_lent[4];      // seats a controller moved to in this match
     static DWORD s_missed[4];   // when the seat's own controller was last found missing
@@ -56,7 +56,7 @@ namespace Lab {
         AcquireSRWLockExclusive(&s_lock);
         lab->bodies = lab->extras = lab->grid = 0;
         for (int i = 0; i < 4; ++i) s_drives[i] = i, s_lent[i] = false;
-        memset(lab->pad + 4, 0, sizeof(XINPUT_GAMEPAD) * 4);
+        memset(lab->pad + 4, 0, sizeof(XINPUT_GAMEPAD) * kExtras);
         ReleaseSRWLockExclusive(&s_lock);
     }
 
@@ -71,7 +71,7 @@ namespace Lab {
         bool down = held && (now.wButtons & kArrows);
         if (down && !s_down[pad]) {
             int seats = lab->seats, total = seats + lab->bodies;
-            if ((now.wButtons & XINPUT_GAMEPAD_DPAD_UP) && lab->bodies < 4) {
+            if ((now.wButtons & XINPUT_GAMEPAD_DPAD_UP) && lab->bodies < kExtras && total < kPlayers) {
                 lab->extras = ++lab->bodies;
                 lab->grid = total + 1 <= 4 ? 2 : 3;
             } else if (now.wButtons & XINPUT_GAMEPAD_DPAD_RIGHT) {
