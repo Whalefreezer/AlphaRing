@@ -10,6 +10,7 @@
 #define EXTRA_NAMESPACE HaloReach::Entry::Extra
 #define EXTRA_NAME "Halo: Reach"
 #define EXTRA_ENTRY HaloReachEntry
+#define EXTRA_ENTRIES HaloReachEntrySet()
 
 namespace EXTRA_NAMESPACE {
     enum Slot {

@@ -172,11 +172,11 @@ namespace EXTRA_NAMESPACE {
 
     static void DrawExtra(GameData data, int extra) {
         alignas(16) static unsigned char s_views[kExtras][kViewSize]; // it keeps the last frame's camera
-        static bool s_ready[kExtras];
+        static unsigned s_ready[kExtras]; // for which match
         int user = extra % kUsers;
         auto view = s_views[extra];
-        if (!s_ready[extra]) memcpy(view, At<unsigned char>(AT(PV_VIEWS), user * kViewSize), kViewSize);
-        s_ready[extra] = true;
+        if (s_ready[extra] != s_match) memcpy(view, At<unsigned char>(AT(PV_VIEWS), user * kViewSize), kViewSize);
+        s_ready[extra] = s_match;
         Call(AT(PF_UPDATE_PLAYER_FRAME), (void*)view, user, kUsers, kViewType, user,
              (void*)(data[SlotObservers] + user * kObserverSize + kObserverCamera));
         auto region = At<Region>(AT(PV_SPLITSCREEN_TABLE))[kUsers * 4 + user]; // as the renderer does

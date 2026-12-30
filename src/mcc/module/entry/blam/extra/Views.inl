@@ -1,6 +1,7 @@
 // Part of a game's extra/Views.cpp, after its Extra.h. That gives:
 //   kNeeds, kNeedsUser, kNeeded    where in EXTRA_VIEW_NEEDS what the last view needs is, its user, and each user's
 //   kLightSets, kLightEntries      the memory of hidden lights: one for each user or one for all, and for how many
+//   EXTRA_ENTRIES                  the game's EntrySet*
 //   kExposureSize, kExposureNext   a user's part of the state in SlotExposure, and where the next frame's number is in it
 //   EXTRA_D3D_DEVICE, _HIDDEN_WALLS, _HIDDEN_LIGHTS, _VIEW_NEEDS, _QUERY_NEW, _TEXTURE_READABLE,
 //   _EXPOSURE_ADAPT, _EXPOSURE_KEEP   offsets
@@ -167,6 +168,18 @@ namespace EXTRA_NAMESPACE {
         }
 #endif
     }
+
+    // The match is over and the game's DLL goes: what's kept points into it, and is of that match. The next comes afresh.
+    static unsigned s_match = 1;
+    static void Forget() {
+        for (auto& bank : Exposure::s_own) for (auto& user : bank) for (auto& copy : user)
+            if (copy) copy->Release(), copy = nullptr;
+        Exposure::s_device = nullptr;
+        memset(Exposure::s_has_kept, 0, sizeof(Exposure::s_has_kept));
+        Memory::s_device = nullptr;
+        ++s_match;
+    }
+    static const bool s_forgets = (EXTRA_ENTRIES->on_remove(&Forget), true);
 
     // What the renderer keeps of a bank's users, in place of the four's. (Memory::Ready() before the first.)
     struct Kept {

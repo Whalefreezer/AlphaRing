@@ -8,6 +8,7 @@
 #define EXTRA_NAMESPACE Halo3::Entry::Extra
 #define EXTRA_NAME "Halo 3"
 #define EXTRA_ENTRY Halo3Entry
+#define EXTRA_ENTRIES Halo3EntrySet()
 
 namespace EXTRA_NAMESPACE {
     enum Slot {
