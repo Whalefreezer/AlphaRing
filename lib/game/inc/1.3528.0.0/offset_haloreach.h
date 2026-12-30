@@ -150,3 +150,56 @@ DefOffset(OFFSET_HALOREACH_PF_GET_SPLITSCREEN_SLOT_TOKEN, 0x53EC8) // unsigned (
 DefOffset(OFFSET_HALOREACH_PF_RESOLVE_HUD_PROFILE, 0x2C2F60) // int (unsigned token)
 DefOffset(OFFSET_HALOREACH_DAT_PLAYER_VIEW_CONTAINER, 0x4E38C68) // the per-player view container*
 DefOffset(OFFSET_HALOREACH_DAT_VIEW_CONTEXT, 0x4E389A8) // void*, SELECT_HUD_LAYOUT_SUBRECORD's context
+
+// Players beyond the four (haloreach/extra; docs/EXTRA_PLAYERS.md). A "user" is one of the four local players.
+DefOffset(OFFSET_HALOREACH_PF_PLAYERS_UPDATE, 0x47050)   // void (update*): what every player does this tick: +8 which act, +0x10 how, 0xA8 each
+DefOffset(OFFSET_HALOREACH_PF_PLAYER_SET, 0x4482C)       // void (int player, bool new, bool, options*) - fills one in from its options
+DefOffset(OFFSET_HALOREACH_PF_PLAYER_BACK_1, 0x3AA1B0)   // void (int player) - after that, for one who had left: these three
+DefOffset(OFFSET_HALOREACH_PF_PLAYER_BACK_2, 0x104ADC)
+DefOffset(OFFSET_HALOREACH_PF_PLAYER_BACK_3, 0x68B744)
+DefOffset(OFFSET_HALOREACH_PF_PLAYER_LEFT, 0x52514)      // void (int player, bool)
+DefOffset(OFFSET_HALOREACH_PF_PLAYER_SET_CONFIGURATION, 0x440A4) // void (int player, const configuration*)
+DefOffset(OFFSET_HALOREACH_PF_CONTROL_SET_UNIT, 0x62E5C) // void (int user, int unit)
+DefOffset(OFFSET_HALOREACH_PF_OUTPUT_SET_UNIT, 0x62F64)  // void (int user, int unit)
+DefOffset(OFFSET_HALOREACH_PF_FP_SET_UNIT, 0x2B421C)     // bool (int user, int unit, bool)
+DefOffset(OFFSET_HALOREACH_PF_HUD_SET_UNIT, 0x104F34)    // void (int user, int unit)
+DefOffset(OFFSET_HALOREACH_PF_CONTROL_UPDATE, 0x35834)   // void (float, float dt, float game_dt) - the users' input to what they do
+DefOffset(OFFSET_HALOREACH_PV_PREFERENCES, 0x287F5F0)    // the users', 0x7C each; their input at +0x9A4, 0x700 each
+DefOffset(OFFSET_HALOREACH_PF_INPUT_READ, 0xD1540)       // void () - every controller's state to the users' input
+DefOffset(OFFSET_HALOREACH_PV_CONTROLLERS, 0x2DFC220)    // unsigned: which are there; then their states, 0x3C each
+DefOffset(OFFSET_HALOREACH_PV_INPUT_KIND, 0x2DFBE74)     // int[4]: 0 a controller, else keyboard and mouse
+DefOffset(OFFSET_HALOREACH_PV_NO_KEYBOARD, 0x46EFBC0)    // bool: the keyboard isn't the game's now
+DefOffset(OFFSET_HALOREACH_PF_CONTROL_USER, 0x61A38)     // void (int player, int user, int controller, float dt, float game_dt)
+DefOffset(OFFSET_HALOREACH_PF_CONTROL_ACTION, 0x628B0)   // void (int user, action*)
+DefOffset(OFFSET_HALOREACH_PF_CONTROL_DONE, 0x663BC)     // void (int user)
+DefOffset(OFFSET_HALOREACH_PF_RUMBLE, 0xDB19C)           // four 16 bit motors (rumble*) - a user's
+DefOffset(OFFSET_HALOREACH_PF_RUMBLE_FUNCTION, 0x163DA4) // void (function*) - one of its eight goes on
+DefOffset(OFFSET_HALOREACH_PF_PREFERENCES_DEFAULT, 0xD22EC) // void (preferences*)
+DefOffset(OFFSET_HALOREACH_PF_PREFERENCES_ACTION, 0x3C724)  // int (char) - the game's number for an action of MCC's mapping
+DefOffset(OFFSET_HALOREACH_PF_SETTINGS_LOAD, 0x2EDA08)      // void (int user, settings*) - from the user's MCC profile
+DefOffset(OFFSET_HALOREACH_PF_SETTINGS_APPEARANCE, 0x2C7A18) // void (const settings*, appearance*)
+DefOffset(OFFSET_HALOREACH_PF_TICK_EFFECTS, 0x1621E8)    // void () - the end of a tick, after the users' arms
+DefOffset(OFFSET_HALOREACH_PF_FP_TICK_USER, 0x2B26C4)    // void (int user)
+DefOffset(OFFSET_HALOREACH_PF_FP_FRAME, 0x2B2610)        // void () - first person: the last per-user step of a frame
+DefOffset(OFFSET_HALOREACH_PV_FP_DIRTY, 0x4E38B62)       // char: it has something to do
+DefOffset(OFFSET_HALOREACH_PF_HUD_USER, 0x2BF11C)        // void (hud*, float dt, bool)
+DefOffset(OFFSET_HALOREACH_RENDER_VIEW_COUNT_RETURN, 0xC3463) // where the renderer's call to GET_SPLITSCREEN_PLAYER_COUNT returns
+DefOffset(OFFSET_HALOREACH_PF_VIEW_DRAW, 0xC31F4)        // void (camera*, view*, int index)
+DefOffset(OFFSET_HALOREACH_PF_VIEWS_DONE, 0x26FA20)      // void (void*, int, int) - after the renderer's last view (and elsewhere)
+DefOffset(OFFSET_HALOREACH_RENDER_VIEWS_DONE_RETURN, 0xC3922)
+DefOffset(OFFSET_HALOREACH_PV_VIEWS, 0x29F2B90)          // the users' views, 0xA40 each
+DefOffset(OFFSET_HALOREACH_PV_VIEW_CAMERA, 0xC9FAE0)     // the camera of the one being drawn
+DefOffset(OFFSET_HALOREACH_PV_VIEW_PLACE, 0xC4D890)      // float x, y, width, height: ... and its place on the screen
+// a view's own target onto the screen: what the renderer does after each view
+DefOffset(OFFSET_HALOREACH_PV_VIEW_TARGET, 0x4E38A08)    // int: which size of target it draws to; 0: the screen itself
+DefOffset(OFFSET_HALOREACH_PV_VIEW_TEXTURES, 0xC8E530)   // the target's textures: flags, ... +0x50 entries of 0x88 bytes, +0x58 int
+DefOffset(OFFSET_HALOREACH_PV_VIEW_TEXTURE, 0xCA03A0)    // the texture to draw from
+DefOffset(OFFSET_HALOREACH_PV_VIEW_TEXTURE_KEY, 0xB44470) // long long: ... and what it was, -1: set it again
+DefOffset(OFFSET_HALOREACH_PV_VIEW_TEXTURE_CHANGED, 0xCA02D8) // unsigned: a bit for each
+DefOffset(OFFSET_HALOREACH_PF_VIEW_TO_SCREEN_1, 0x274524) // void (int, int, int)
+DefOffset(OFFSET_HALOREACH_PF_VIEW_TO_SCREEN_2, 0x274EF8) // void (int, int, int, int)
+DefOffset(OFFSET_HALOREACH_PF_VIEW_TO_SCREEN_3, 0x274FAC) // void (int, int)
+DefOffset(OFFSET_HALOREACH_PF_VIEW_TO_SCREEN_4, 0x252488) // void (int)
+DefOffset(OFFSET_HALOREACH_PF_VIEW_TO_SCREEN_5, 0x252020) // bool (int shader, int, int, int, long long)
+DefOffset(OFFSET_HALOREACH_PF_VIEW_TO_SCREEN_6, 0x27378C) // void (int, int, const float place[4], const float from[4])
+DefOffset(OFFSET_HALOREACH_RENDER_VIEW_COPY_RETURN, 0xC384A) // where the renderer's own call to it returns

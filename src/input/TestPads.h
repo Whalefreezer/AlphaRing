@@ -15,15 +15,19 @@ namespace AlphaRing::Input::TestPads {
         unsigned magic; // 'ART1' once the game has the file
         unsigned pads;  // connected, a bit each; kReal: leave the controllers alone, only tell what the game did
         XINPUT_GAMEPAD pad[MCC::Splitscreen::kMaxPads];
-        // +0xC8, written by the game's modules (halo3/extra):
+        // +0xC8, written by the game's module (entry/*/extra):
         int seats, extras;        // views drawn: the game's own, and beyond them
         long long frames, ticks;  // drawn so far; the last one's time, in performance counts
         long long extra_ticks;    // ... of which for the extra views
         long long frequency;
         long long module, tls;    // the game's DLL, and the drawing thread's game data
-        // +0x100: what the simulation was last told each player does (player_action_definition)
+        // +0x100: what the simulation was last told each player does, or the beginning of it
         unsigned char action[16][0x88];
         XINPUT_VIBRATION rumble[MCC::Splitscreen::kMaxPads]; // +0x980: what each controller was last told
+
+        void Actions(const unsigned char* actions, int size); // the 16 players'
+        // After the last view: a frame is drawn. start: when the extra ones began.
+        void Drew(int seats, int extras, long long start, long long module, const void* tls);
     };
 
     constexpr unsigned kReal = 1u << 31;

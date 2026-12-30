@@ -24,6 +24,22 @@ namespace AlphaRing::Input::TestPads {
 
     bool Plays() { return Get() && !(Get()->pads & kReal); }
 
+    void Shared::Actions(const unsigned char* actions, int size) {
+        for (int i = 0; i < 16; ++i)
+            memcpy(action[i], actions + i * size, size < (int)sizeof(action[i]) ? size : sizeof(action[i]));
+    }
+
+    void Shared::Drew(int own, int beyond, long long start, long long at, const void* state) {
+        static long long s_last;
+        LARGE_INTEGER now, rate;
+        QueryPerformanceCounter(&now), QueryPerformanceFrequency(&rate);
+        seats = own, extras = beyond;
+        ticks = now.QuadPart - s_last, s_last = now.QuadPart;
+        extra_ticks = now.QuadPart - start, frequency = rate.QuadPart;
+        module = at, tls = (long long)state;
+        ++frames;
+    }
+
     DWORD Read(DWORD pad, XINPUT_STATE* state) {
         static XINPUT_GAMEPAD s_last[MCC::Splitscreen::kMaxPads];
         static DWORD s_packet[MCC::Splitscreen::kMaxPads];

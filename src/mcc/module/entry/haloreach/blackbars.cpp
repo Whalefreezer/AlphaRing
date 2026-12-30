@@ -5,6 +5,8 @@
 #include "global/Global.h"
 #include "mcc/module/patch/SplitscreenConfigStore.h"
 
+namespace HaloReach::Entry::Extra { bool PaintGrid(); }
+
 namespace HaloReach::Entry::BlackBars {
     EntryFeature("Reach per-slot black bars", OFFSET_HALOREACH_PF_GET_SPLITSCREEN_PLAYER_COUNT,
                  OFFSET_HALOREACH_PF_FILL_RECT, OFFSET_HALOREACH_PF_RENDER_SETUP_1, OFFSET_HALOREACH_PF_RENDER_SETUP_2,
@@ -48,6 +50,7 @@ namespace HaloReach::Entry::BlackBars {
     // the right half. The stock 3p branch cannot be reused - it sizes player 1's
     // pillarbox bars from entry 8, not from the 3p block.
     HaloReachEntry(entry, OFFSET_HALOREACH_PF_DRAW_SPLITSCREEN_BLACK_BARS, void, detour) {
+        if (Extra::PaintGrid()) return; // more than four players (extra/Views.cpp)
         if (AlphaRing::Global::Global()->disable_splitscreen_bars_debug)
             return;
 

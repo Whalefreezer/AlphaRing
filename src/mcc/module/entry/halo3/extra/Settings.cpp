@@ -65,7 +65,7 @@ namespace Halo3::Entry::Extra {
         return true;
     }
 
-    void Configure(int extra, c_player_configuration& configuration) {
+    void Configure(int extra, Configuration& configuration) {
         auto& own = s_own[extra];
         configuration.client.player_appearance = own.appearance;
         configuration.client.player_xuid = own.settings.id;
@@ -73,6 +73,11 @@ namespace Halo3::Entry::Extra {
         memcpy(configuration.host.player_name, own.settings.name, sizeof(own.settings.name));
         configuration.host.player_team = configuration.host.player_assigned_team = own.settings.team;
     }
+
+    bool SameLooks(const Configuration& a, const Configuration& b) {
+        return !memcmp(&a.client.player_appearance, &b.client.player_appearance, sizeof(c_player_appearance));
+    }
+    long long IdOf(int extra) { return s_own[extra].settings.id; }
 
     PreferencesScope::PreferencesScope(int bank) {
         auto records = At<unsigned char>(OFFSET_HALO3_PV_PREFERENCES);

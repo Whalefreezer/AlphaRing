@@ -257,14 +257,7 @@ namespace Halo3::Entry::Extra {
         if (s_draws && view.Count() == kUsers) DrawExtras(view.Type());
 #ifdef ALPHARING_TEST
         if (auto test = AlphaRing::Input::TestPads::Get(); test && Multiplayer(Data())) {
-            static long long s_last;
-            LARGE_INTEGER now, frequency;
-            QueryPerformanceCounter(&now), QueryPerformanceFrequency(&frequency);
-            test->seats = view.Count(), test->extras = s_extras;
-            test->ticks = now.QuadPart - s_last, s_last = now.QuadPart;
-            test->extra_ticks = now.QuadPart - start.QuadPart, test->frequency = frequency.QuadPart;
-            test->module = Module(), test->tls = (long long)Data().base;
-            ++test->frames;
+            test->Drew(view.Count(), s_extras, start.QuadPart, Module(), Data().base);
         }
 #endif
     }
