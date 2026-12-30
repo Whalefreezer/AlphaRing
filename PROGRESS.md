@@ -2,7 +2,7 @@
 
 The new menus work in Halo 3 multiplayer.
 
-**Installed now (30 Dec): `eight-7ad0a76ab46f`**, the new menus plus the eight-player experiment for Halo 3 multiplayer. How to try
+**Installed now (30 Dec, evening): `nine-8021fda5de2d`**, the new menus plus the experiment with up to nine players for Halo 3 multiplayer. How to try
 it, what works and how to go back to the normal build: [`docs/EIGHT_PLAYERS.md`](docs/EIGHT_PLAYERS.md).
 
 ## Try it

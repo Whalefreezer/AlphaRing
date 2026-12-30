@@ -1,7 +1,7 @@
-# Up to eight players
+# Up to nine players
 
 ## Verdict (30 Dec 2026): option A is valid
-**Halo 3 plays with eight people on one screen.** Players 5 to 8 are real players: own body, controls, camera, arms, HUD,
+**Halo 3 plays with up to nine people on one screen**, which fills the 3x3 grid. Players beyond the seats are real players: own body, controls, camera, arms, HUD,
 zoom, deaths and respawns, and a line in MCC's results at the end. It's a working experiment, not a finished feature.
 
 ![Eight players on High Ground](eight/eight-players.jpg)
@@ -10,23 +10,48 @@ zoom, deaths and respawns, and a line in MCC's results at the end. It's a workin
 (A name is covered in the first picture.)
 
 ### Try it on the TV
-The build to try is installed: `eight-7ad0a76ab46f`. It plays like the normal one until you use these buttons, and only in Halo 3
+The build to try is installed: `nine-8021fda5de2d`. It plays like the normal one until you use these buttons, and only in Halo 3
 multiplayer.
 
-1. For all eight, get four players in first: Start + left stick click at MCC's menus, then A on each spare controller.
-   With your saved two players you get up to six.
-2. Start a **Halo 3 custom game** (not matchmaking).
-3. In the match, hold **LB + RB and press D-pad up**. Each press adds a player, up to four extra.
-4. Hold **LB + RB and press D-pad right** to move your controller on to the next player. One controller can visit them all.
-5. Things worth judging: is a ninth of the TV big enough to play in, is the text readable, does it feel smooth?
+1. Start a **Halo 3 custom game** (not matchmaking). Your saved two players are enough.
+2. In the match, hold **LB + RB and press D-pad up**. Each press adds a player, up to nine in all.
+3. Hold **LB + RB and press D-pad right** to move your controller on to the next player. One controller can visit them all.
 
-Start only pauses while your controller is on one of players 1 to 4. Extra players stay until the match ends.
+Start only pauses while your controller is on a player who joined in the menus. Extra players stay until the match ends.
 
 If anything misbehaves, go back to the normal build with the game closed:
 ```sh
 cd ~/dev/alpharing-fork
 cp build/installed/normal-909327986275.dll "$HOME/.local/share/Steam/steamapps/common/Halo The Master Chief Collection/MCC/Binaries/Win64/WTSAPI32.dll"
 ```
+
+### Robert's four questions (30 Dec, evening)
+**1. No animations: whose, and why?** Everyone's own arms, in every view, but only once extra players had joined. Two causes,
+both fixed. The game smooths arm movement between its 60 steps a second, and the extra players' arms were written over those
+of players 1 to 4. And "you're reloading" or "you're striking" never reached the extra players' arms. Seen working now for
+menu players and extra players (reload, melee, idle movements). Bodies seen from outside weren't affected.
+
+**2. Where do we listen from?** Halo 3 has an ear for each of its four players, at that player's camera, and plays each sound
+as the ear nearest to it hears it. Extra players had no ear, so their surroundings were as quiet as they are from where
+players 1 to 4 stand. Each has one now. Measured with an extra player firing about 60 m from the nearest menu player: -43 dB
+before, -21.5 dB now; a menu player's own shots are -22 dB. It stays one mix for one TV: everybody hears everything that's
+near anybody, and left and right are as that nearest player faces. Wind and other background sound still follows the menu
+players only.
+
+**3. Performance.** The game's drawing thread was what ran out. Over a third of its time went into sending the graphics card
+settings it already had; four in five of those are left out now, and the picture is the same. High Ground, 4K, same spot,
+no limit (the TV shows at most 60):
+
+| Players | 3 | 4 | 5 | 6 | 7 | 8 | 9 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Before | 115 | 92 | 77 | 64 | 57 | 53 | 48 |
+| Now | 120 | 120 | 108 | 90 | 80 | 73 | 68 |
+
+In a four-minute fight with nine the lowest was 74. More could be had by leaving shadows or small details out of small
+views, at the cost of looks. Nothing needs it now.
+
+**4. Why stop at eight?** No good reason; it's nine now. Beyond that the grid would have to be 4x3, with views a quarter
+smaller again. The game itself holds 16 players.
 
 ### What worked
 | Step | Result |
@@ -39,7 +64,9 @@ cp build/installed/normal-909327986275.dll "$HOME/.local/share/Steam/steamapps/c
 A 9-minute match with players 5 to 8 fighting each other (14 deaths) ran to its results screen. Leaving mid-match and
 starting another match on another map works.
 
-### Frame rate, at 4K on the RTX 3080 and 5800X3D
+### Frame rate of the first version, at 4K on the RTX 3080 and 5800X3D
+(Before the improvement above.)
+
 | Views | 4 | 5 | 6 | 7 | 8 |
 | --- | --- | --- | --- | --- | --- |
 | Construct | 60 | 60 | 60 | 58 | 50 to 60 |
@@ -63,23 +90,27 @@ out. Lowering the resolution would therefore not help much. Video memory stays a
   - *For one frame, players 3 to 6 all showing player 1's picture* (once in his recording). If the extra players' data is
     missing for a frame, their last picture stays. Why it goes missing isn't known; it didn't happen by itself in tests.
   - *A view left at its old size* when a player was added (seen once in tests).
+- **Fixed on 30 Dec, evening:** arms, hearing and speed (above). Also: some extra players' buttons didn't match (X didn't
+  reload), all use player 1's now; and when player 1 fired, some extra players' weapons flashed too.
 - **Still open:**
-  - **Controllers 5 to 8 aren't connected to the game yet.** The button trick above stands in for them. Reading eight
+  - An extra player's own muzzle flash is a little off to the side: they see it as others do.
+  - The pitch of fast passing sounds nearest to an extra player may be slightly off.
+  - **Controllers beyond the fourth aren't connected to the game yet.** The button trick above stands in for them. Reading eight
     works in a test program (below), but not yet inside MCC.
-  - The Players screen can't seat more than four. Extra players are named "Player 5" to "Player 8", share player 2's
-    armour and use the button layout of players 1 to 4 in order.
+  - The Players screen can't seat more than four. Extra players are named "Player 3" and up (counting on from the
+    menu players), share player 2's armour and use player 1's button layout.
   - They can't open the pause menu or leave, and nothing was done for their rumble.
 - **Not tested:** the settings blades while the grid is up (they're drawn for at most four views), real controllers (all tests here used virtual ones; Robert has played with one real one), objective modes, Forge, other maps, bots or many
-  vehicles, sound for the extra players. Campaign is switched off for this on purpose.
+  vehicles. Nine with real people. Campaign is switched off for this on purpose.
 
 ### What it would take from here
 Halo 3 multiplayer: controllers 5 to 8, then the Players screen and settings, then a long play test. The hard, uncertain
 part is behind us. Every other game needs its own version of the Halo 3 work, starting from finding the same data again.
 
 ### How it works
-Halo 3 keeps each local player's data in blocks of four. The mod keeps a second set of those blocks for players 5 to 8
-and runs the game's own code a second time with that set swapped in, for input, camera, arms, HUD and drawing. Code:
-`src/lab` (`Halo3Banks` for the players, `Halo3Views` for the picture), built only with `-DALPHARING_LAB=ON`:
+Halo 3 keeps each local player's data in blocks of four. The mod keeps two more sets of those blocks for the extra
+players and runs the game's own code again with each set swapped in, for input, camera, arms, HUD and drawing. Code:
+`src/lab` (`Halo3Banks` for the players, `Halo3Views` for the picture, `Halo3Sound`, `Halo3Effects`, `Halo3Speed`), built only with `-DALPHARING_LAB=ON`:
 `BUILD=build/lab-xwin CMAKE_ARGS=-DALPHARING_LAB=ON tools/build-linux.sh`.
 
 ---
