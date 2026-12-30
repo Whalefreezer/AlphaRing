@@ -102,6 +102,7 @@ namespace Halo4::Entry::Extra {
 
     // The renderer asks once a frame, before it sets the views up. (Others do at any time.)
     Halo4SplitscreenEntry(entry_count, OFFSET_HALO4_PF_SPLITSCREEN_PLAYER_COUNT, int, view_count) {
+        if (t_bank >= 0) return kUsers; // its views and HUDs are a quarter each, however many sit there
         int result = ((view_count_t)entry_count.m_pOriginal)();
         if ((__int64)_ReturnAddress() != Module() + OFFSET_HALO4_RENDER_VIEW_COUNT_RETURN) return result;
         auto data = Data();

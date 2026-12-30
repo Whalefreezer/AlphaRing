@@ -153,3 +153,21 @@ DefOffset(OFFSET_HALO4_PV_EXPOSURE_COPY_ID, 0xD5F8B8) // GUID: ... under this
 DefOffset(OFFSET_HALO4_PF_SURFACE, 0x34D498)         // surface* (surface* out, int which)
 DefOffset(OFFSET_HALO4_PV_POINTERS, 0x496A180)       // void*[16]: a number of four bytes is a pointer: [its first 4 bits] + 4 times it
 DefOffset(OFFSET_HALO4_PV_D3D_DEVICE, 0x49698A8)     // ID3D11Device*
+// ... HUDs
+DefOffset(OFFSET_HALO4_PV_HUDS, 0x30FA400)           // {int time, [6] of 0x1038}*
+DefOffset(OFFSET_HALO4_PF_UI_NEW, 0x3AB830)          // void () - makes them, and the rest of the UI
+DefOffset(OFFSET_HALO4_PF_UI_DELETE, 0x3AC1B4)       // void ()
+DefOffset(OFFSET_HALO4_PF_HUD_USER_NEW, 0x3BBEDC)    // void* (one of the six)
+DefOffset(OFFSET_HALO4_PF_HUD_USER_DELETE, 0x3BBFA4) // void (one of the six)
+DefOffset(OFFSET_HALO4_PF_HUD_STEP, 0xCBC2C)         // void (float dt) - which screens each user has
+DefOffset(OFFSET_HALO4_PF_HUD_STEP_REST, 0xCAFEC)    // void (float dt) - its end, once for all
+DefOffset(OFFSET_HALO4_PF_HUD_SCREENS, 0x3BC678)     // int (huds, int user, unsigned* kinds, bool first) - what's in them; how many are left
+DefOffset(OFFSET_HALO4_PF_HUDS, 0x3ACCF8)            // void () - what to draw of each (0x3BD4F0)
+DefOffset(OFFSET_HALO4_PF_HUD_DRAW, 0x3BAED4)        // void (ui*, int target, int user, int layer, void** result, bool)
+DefOffset(OFFSET_HALO4_PF_UI_LIST_REMOVE, 0x3EF2E4)  // bool (list*, screen*)
+DefOffset(OFFSET_HALO4_PF_UI_COMMANDS_CLEAR, 0x3EED50) // void (commands*)
+DefOffset(OFFSET_HALO4_PV_HUD_FADES, 0x1117170)      // int[4], float[4]
+DefOffset(OFFSET_HALO4_PF_IN_GAME, 0x9BC08)          // bool ()
+DefOffset(OFFSET_HALO4_PF_POOL_NEW, 0x6FE348)        // void* (const char* name, size_t, 0, allocator*)
+DefOffset(OFFSET_HALO4_UI_POOL_NEW_RETURN, 0x3A76D4) // ... for the UI
+DefOffset(OFFSET_HALO4_PF_HUD_KEEP, 0x3EA7AC)        // void (keeper*) - in a match, makes the HUD of each user without
