@@ -13,6 +13,9 @@ uses it has to be gated on it. Every OFFSET_ a source file uses must be gated th
 or be in REVIEWED under its file, for gates this can't read. The check is per file, not per function: a use can
 lean on a gate elsewhere in the file. It also fails when a hook comes before its file's EntryFeature, which it then
 isn't part of.
+
+Code shared by several games (entry/blam/**.inl) names its offsets AT(X); it's checked as part of each .cpp that
+includes it, with the game's own names for them (#define AT(NAME) OFFSET_HALO4_##NAME in that game's Extra.h).
 """
 import glob
 import os
@@ -39,7 +42,8 @@ REVIEWED = {
 
 HOOK_TARGETS = [
     r"\w+Entry\(\s*\w+\s*,\s*(OFFSET_\w+)",                                  # Halo1Entry(name, OFFSET_X
-    r"PreservedEntry\(\s*\w+\s*,\s*[\w:]+\(\)\s*,\s*(OFFSET_\w+)",           # PreservedEntry(name, Set(), OFFSET_X
+    r"EXTRA_ENTRY\(\s*\w+\s*,\s*(OFFSET_\w+)",                              # EXTRA_ENTRY(name, AT(X)
+    r"PreservedEntry\(\s*\w+\s*,\s*[\w:]+(?:\(\))?\s*,\s*(OFFSET_\w+)",           # PreservedEntry(name, Set(), OFFSET_X
     r"::Entry\s+\w+\(\s*\w+\(\)\s*,\s*(OFFSET_\w+)",                         # ::Entry name(Set(), OFFSET_X
 ]
 GATED_LISTS = [
@@ -61,21 +65,35 @@ def strip_comments(text):
     return re.sub(r"//[^\n]*|/\*.*?\*/", "", text, flags=re.S)
 
 
+def expand(path, text):
+    """The shared code a source file includes, in its place, with the game's names for its offsets."""
+    def shared(m):
+        return expand(path, strip_comments(open(os.path.join(ROOT, "src", m.group(1)), encoding="utf-8").read()))
+    text = re.sub(r'#include "(mcc/module/entry/blam/[^"]+\.inl)"', shared, text)
+    header = os.path.join(os.path.dirname(path), "Extra.h")
+    if os.path.exists(header):
+        prefix = re.search(r"#define AT\(NAME\) (OFFSET_\w+?_)##NAME", open(header, encoding="utf-8").read())
+        if prefix:
+            text = re.sub(r"\bAT\((\w+)\)", prefix.group(1) + r"\1", text)
+    return text
+
+
 def names(text):
     return set(re.findall(r"\bOFFSET_[A-Z0-9_]+", text))
 
 
 def main():
     defined = {name for header in glob.glob(os.path.join(inc_dir(), "offset_*.h")) for name, value in read_offsets(header)}
-    problems = []
+    problems, seen = [], set()
     files = glob.glob(os.path.join(ROOT, "src", "**", "*.*"), recursive=True) + \
         glob.glob(os.path.join(ROOT, "lib", "game", "src", "**", "*.*"), recursive=True)
     for path in sorted(files):
         rel = os.path.relpath(path, ROOT).replace("\\", "/")
         if rel.startswith("src/offsets/") or not rel.endswith((".cpp", ".h")):
             continue
-        text = strip_comments(open(path, encoding="utf-8", errors="replace").read())
+        text = expand(path, strip_comments(open(path, encoding="utf-8", errors="replace").read()))
         used = names(text) & defined
+        seen |= used
         if not used:
             continue
         gated = set(REVIEWED.get(rel, ("", set()))[1])
@@ -96,7 +114,7 @@ def main():
 
     for problem in problems:
         print(problem)
-    print(f"{len(problems)} problems" if problems else "every offset use is gated")
+    print(f"{len(problems)} problems" if problems else f"every use of the {len(seen)} offsets in use is gated")
     return 1 if problems else 0
 
 
