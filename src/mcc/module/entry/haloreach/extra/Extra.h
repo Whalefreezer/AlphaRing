@@ -23,6 +23,7 @@ namespace EXTRA_NAMESPACE {
         SlotMapping = 0x158,   // who sits where
         SlotDirector = 0x188,
         SlotRumble = 0x2D8,
+        SlotHints = 0x5B0,     // "out of ammo", "hold X to...", for each of the 16 players
         SlotHud = 0x5E8,
         SlotExposure = 0x610,
         SlotOrientations = 0x680,
@@ -38,6 +39,7 @@ namespace EXTRA_NAMESPACE {
     constexpr int kObserverSize = 0x410, kObserverCamera = 0x154;
     constexpr int kHudSize = 0x10D68;
     constexpr int kRumbleSize = 0x1D8;
+    constexpr int kHints = 0x39C, kHintsSize = 0xC60, kHintsPlayer = 0x904;
 
     // How a player looks and who they are.
     struct Configuration {

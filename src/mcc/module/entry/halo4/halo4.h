@@ -32,6 +32,6 @@ namespace Halo4::Entry {
 
 #define Halo4Entry(name, offset, returnType, pDetour, ...) \
     returnType pDetour(__VA_ARGS__); \
-    typedef returnType (*pDetour##_t)(...); \
+    typedef returnType (*pDetour##_t)(__VA_ARGS__); \
     ::Entry name(Halo4EntrySet(), offset, pDetour, entry_feature); \
     returnType pDetour(__VA_ARGS__)

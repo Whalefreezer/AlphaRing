@@ -22,7 +22,9 @@ namespace HaloReach::Entry::Extra {
                  OFFSET_HALOREACH_PF_VIEW_TO_SCREEN_2, OFFSET_HALOREACH_PF_VIEW_TO_SCREEN_3,
                  OFFSET_HALOREACH_PF_VIEW_TO_SCREEN_4, OFFSET_HALOREACH_PF_VIEW_TO_SCREEN_5,
                  OFFSET_HALOREACH_PF_VIEW_TO_SCREEN_6, OFFSET_HALOREACH_PF_UPLOAD_CONSTANT, OFFSET_HALOREACH_PF_FILL_RECT,
-                 OFFSET_HALOREACH_PV_SCREEN_SIZE);
+                 OFFSET_HALOREACH_PV_SCREEN_SIZE, OFFSET_HALOREACH_PV_HIDDEN_WALLS, OFFSET_HALOREACH_PV_HIDDEN_LIGHTS,
+                 OFFSET_HALOREACH_PV_VIEW_NEEDS, OFFSET_HALOREACH_PF_QUERY_NEW, OFFSET_HALOREACH_PF_TEXTURE_READABLE,
+                 OFFSET_HALOREACH_PF_EXPOSURE_ADAPT, OFFSET_HALOREACH_PF_EXPOSURE_KEEP, OFFSET_HALOREACH_PV_D3D_DEVICE);
     static const bool s_part = Part(entry_feature_offsets);
 
     constexpr int kViewSize = 0xA40, kViewLast = 0xA30, kViewPlace = 0x478;
@@ -68,6 +70,21 @@ namespace HaloReach::Entry::Extra {
         return true;
     }
 
+    constexpr int kNeeds = 0, kNeedsUser = 8;
+    constexpr int kExposureSize = 0x334, kExposureNext = 0x200;
+}
+
+#define EXTRA_D3D_DEVICE OFFSET_HALOREACH_PV_D3D_DEVICE
+#define EXTRA_HIDDEN_WALLS OFFSET_HALOREACH_PV_HIDDEN_WALLS
+#define EXTRA_HIDDEN_LIGHTS OFFSET_HALOREACH_PV_HIDDEN_LIGHTS
+#define EXTRA_VIEW_NEEDS OFFSET_HALOREACH_PV_VIEW_NEEDS
+#define EXTRA_QUERY_NEW OFFSET_HALOREACH_PF_QUERY_NEW
+#define EXTRA_TEXTURE_READABLE OFFSET_HALOREACH_PF_TEXTURE_READABLE
+#define EXTRA_EXPOSURE_ADAPT OFFSET_HALOREACH_PF_EXPOSURE_ADAPT
+#define EXTRA_EXPOSURE_KEEP OFFSET_HALOREACH_PF_EXPOSURE_KEEP
+#include "mcc/module/entry/blam/extra/Views.inl"
+
+namespace HaloReach::Entry::Extra {
     // ---- drawing
 
     // The renderer asks once a frame, before it sets the views up. (Others do at any time.)
@@ -159,10 +176,12 @@ namespace HaloReach::Entry::Extra {
         static Bank s_own;
         auto data = Data();
         Save(data, s_own);
+        Memory::Ready();
         s_drawing = true;
         for (int first = 0; first < s_extras; first += kUsers) {
             t_bank = first / kUsers;
             Load(data, s_banks[t_bank]);
+            Kept kept(data);
             for (int extra = first; extra < s_extras && extra < first + kUsers; ++extra) DrawExtra(data, extra);
         }
         t_bank = -1;

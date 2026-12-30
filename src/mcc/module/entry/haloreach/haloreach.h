@@ -9,7 +9,7 @@ inline EntrySet* HaloReachEntrySet() {return &g_pHaloReachEntrySet;};
 
 #define HaloReachEntry(name, offset, returnType, pDetour, ...) \
     returnType pDetour(__VA_ARGS__); \
-    typedef returnType (*pDetour##_t)(...); \
+    typedef returnType (*pDetour##_t)(__VA_ARGS__); \
     ::Entry name(HaloReachEntrySet(), offset, pDetour, entry_feature); \
     returnType pDetour(__VA_ARGS__)
 

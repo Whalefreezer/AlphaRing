@@ -251,3 +251,13 @@ DefOffset(OFFSET_HALOREACH_PF_TO_LOCAL, 0xA8F7C)         // void (const matrix*,
 // ... shader constants
 DefOffset(OFFSET_HALOREACH_PF_CONSTANTS_WRITE, 0x270FBC) // void (buffer*, int offset, const void*, int size)
 DefOffset(OFFSET_HALOREACH_PV_CONSTANT_BUFFERS, 0x29F5A70) // 0x30 bytes each: +8 the contents, +0x18 ID3D11Buffer*
+DefOffset(OFFSET_HALOREACH_PF_HINTS, 0x2C47DC)           // void (hints*) - a player's "out of ammo", "hold X to..."
+// ... what the renderer remembers of each user
+DefOffset(OFFSET_HALOREACH_PV_HIDDEN_WALLS, 0xCFB5F0)    // which wall pieces were hidden from whom (extra/Views.cpp)
+DefOffset(OFFSET_HALOREACH_PV_HIDDEN_LIGHTS, 0xD0FDC0)   // ... and which lights
+DefOffset(OFFSET_HALOREACH_PV_VIEW_NEEDS, 0x4E38B10)     // what the last view drew needs, at +8 its user, at +0x10 int[4] each user's
+DefOffset(OFFSET_HALOREACH_PF_QUERY_NEW, 0x2933A4)       // void ({_, query*}*) - a new occlusion query, letting go of the old
+DefOffset(OFFSET_HALOREACH_PF_EXPOSURE_ADAPT, 0x25DE08)  // void (settings*, exposure*, flags, 4 floats) - reads the oldest
+DefOffset(OFFSET_HALOREACH_PF_EXPOSURE_KEEP, 0x25E1CC)   // void (exposure*, int surface) - copies the surface to be read later
+DefOffset(OFFSET_HALOREACH_PF_TEXTURE_READABLE, 0x28ACC8) // ID3D11Resource* (texture*) - its copy the CPU can read
+DefOffset(OFFSET_HALOREACH_PV_D3D_DEVICE, 0x4E38878)     // ID3D11Device*
