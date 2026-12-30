@@ -171,3 +171,7 @@ DefOffset(OFFSET_HALO4_PF_IN_GAME, 0x9BC08)          // bool ()
 DefOffset(OFFSET_HALO4_PF_POOL_NEW, 0x6FE348)        // void* (const char* name, size_t, 0, allocator*)
 DefOffset(OFFSET_HALO4_UI_POOL_NEW_RETURN, 0x3A76D4) // ... for the UI
 DefOffset(OFFSET_HALO4_PF_HUD_KEEP, 0x3EA7AC)        // void (keeper*) - in a match, makes the HUD of each user without
+// ... sound
+DefOffset(OFFSET_HALO4_PF_LISTENERS_UPDATE, 0x59B00) // void (bool) - puts Wwise's listeners at the users' cameras
+DefOffset(OFFSET_HALO4_PF_LISTENER_SET, 0x9B8250)    // int (const float[9] forward, up, position; int which) - AK::SoundEngine::SetListenerPosition
+DefOffset(OFFSET_HALO4_PV_LISTENERS, 0x4968798)      // unsigned: a bit for each that's there, for this frame's sounds
