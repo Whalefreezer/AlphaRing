@@ -3,10 +3,11 @@ import os
 import re
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-DEFAULT_MCC = r"C:\Program Files (x86)\Steam\steamapps\common\Halo The Master Chief Collection"
+DEFAULT_MCC = os.path.expanduser("~/.local/share/Steam/steamapps/common/Halo The Master Chief Collection") \
+    if os.name != "nt" else r"C:\Program Files (x86)\Steam\steamapps\common\Halo The Master Chief Collection"
 
 # header suffix -> the binary under the MCC folder
-MODULES = {
+MODULES = {k: v.replace("\\", os.sep) for k, v in {
     "halo1": r"halo1\halo1.dll",
     "halo2": r"halo2\halo2.dll",
     "halo3": r"halo3\halo3.dll",
@@ -15,7 +16,7 @@ MODULES = {
     "haloreach": r"haloreach\haloreach.dll",
     "groundhog": r"groundhog\groundhog.dll",
     "mcc": r"mcc\binaries\win64\MCC-Win64-Shipping.exe",
-}
+}.items()}
 
 
 def version():

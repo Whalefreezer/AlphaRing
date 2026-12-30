@@ -12,8 +12,8 @@ namespace MCC::Splitscreen {
     // half (stacked for three).
     ImVec4 ViewRect(int player, int count, float width, float height, bool left_right) {
         if (count > 4) {
-            float w = width / 3.0f, h = height / 3.0f;
-            return {w * (player % 3), h * (player / 3), w, h};
+            float w = width / kGridColumns, h = height / kGridColumns;
+            return {w * (player % kGridColumns), h * (player / kGridColumns), w, h};
         }
         float w = width * 0.5f, h = height * 0.5f;
         if (count <= 1) return {0, 0, width, height};

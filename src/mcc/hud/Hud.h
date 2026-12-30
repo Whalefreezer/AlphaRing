@@ -11,6 +11,8 @@
 // instead (module/entry/halo1/hud.cpp).
 //
 // The settings are saved with the menus' (mcc/settings/MenuSettings).
+#include "mcc/splitscreen/Seats.h"
+
 namespace MCC::Hud {
     enum Element : int { MotionSensor, Shield, Weapon, Grenades, Crosshair, Equipment, Messages, kElementCount };
 
@@ -36,7 +38,7 @@ namespace MCC::Hud {
         float strength = 1.0f;   // 0 = game colours, 1 = fully the chosen hue
     };
 
-    constexpr int kPlayers = 4;
+    constexpr int kPlayers = MCC::Splitscreen::kMaxSeats;
 
     // A player's settings, as the games' HUD drawing reads them: a copy, and a whole new set put in
     // place at once (the HUD window publishes its edits so). What a profile would save and load. A

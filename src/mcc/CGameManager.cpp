@@ -1,9 +1,11 @@
 #include "CGameManager.h"
 
 #include "common.h"
+#include "input/Input.h"
 #include "mcc/mcc.h"
 #include "mcc/settings/MenuSettings.h"
 #include "log/MatchLog.h"
+#include "mcc/splitscreen/Seats.h"
 #include "mcc/splitscreen/Splitscreen.h"
 
 #include <cstdio>
@@ -12,11 +14,15 @@
 #include <thread>
 #include <chrono>
 
-static struct ProfileContainer_t {CGameManager::Profile_t profiles[4]; ProfileContainer_t();} container;
+using MCC::Splitscreen::kGameSeats;
+using MCC::Splitscreen::kMaxSeats;
+using MCC::Splitscreen::kNoPad;
+
+static struct ProfileContainer_t {CGameManager::Profile_t profiles[kMaxSeats]; ProfileContainer_t();} container;
 
 CGameManager::Profile_t* CGameManager::get_profile(int index) {
     // Bounds check to prevent out-of-bounds access
-    if (index < 0 || index >= 4)
+    if (index < 0 || index >= kMaxSeats)
         return nullptr;
     return container.profiles + index;
 }
@@ -58,14 +64,13 @@ static void InitializeDefaultMapping(CGamepadMapping& mapping) {
 
 ProfileContainer_t::ProfileContainer_t() {
     __int64 guid[2];
-    const int controller_map[4] {0, 1, 2, 3};
     memset(this, 0, sizeof(ProfileContainer_t));
 
     CoCreateGuid((GUID*)guid);
     auto id = guid[0] ^ guid[1];
 
-    for (int i = 0; i < 4; i++) {
-        profiles[i].controller_index = controller_map[i];
+    for (int i = 0; i < kMaxSeats; i++) {
+        profiles[i].controller_index = i;
         profiles[i].id = id + i;
         swprintf(profiles[i].name, L"Player %d", i + 1);
 
@@ -98,7 +103,7 @@ __int64 CGameManager::get_xuid(int index) {
     __int64 result;
 
     // Bounds check
-    if (index < 0 || index >= 4)
+    if (index < 0 || index >= kMaxSeats)
         return 0;
 
     if (index)
@@ -107,25 +112,42 @@ __int64 CGameManager::get_xuid(int index) {
         return pGameManager->ppOriginal.get_xbox_user_id(pGameManager, &result, nullptr, 0, index) ? result : 0;
 }
 
-CInputDevice *CGameManager::get_controller(int index) {
-    auto mng = DeviceManager();
+int CGameManager::get_pad(int index) {
     auto setting = AlphaRing::Global::MCC::Splitscreen();
     auto profile = get_profile(index);
+    if (setting == nullptr || profile == nullptr || (!index && setting->b_player0_use_km))
+        return kNoPad;
+    return profile->controller_index;
+}
 
-    // Null checks to prevent crashes
-    if (mng == nullptr || setting == nullptr || profile == nullptr)
+// MCC's object that turns a controller's state into the game's input; it has one for each of XInput's four. A player
+// with any other controller gets one nobody else needs, and it's filled from theirs (get_key_state).
+CInputDevice *CGameManager::get_controller(int index) {
+    auto mng = DeviceManager();
+    if (mng == nullptr || index < 0 || index >= kGameSeats || get_pad(index) == kNoPad)
         return nullptr;
 
-    auto controller_index = profile->controller_index;
-
-    if ((!index && setting->b_player0_use_km) || controller_index >= 4 || controller_index < 0)
-        return nullptr;
-
-    return mng->p_input_device[controller_index];
+    int device = get_pad(index);
+    if (device >= XUSER_MAX_COUNT) {
+        bool taken[XUSER_MAX_COUNT] = {};
+        int nth = 0; // of the players with such a controller
+        for (int i = 0; i < kGameSeats; ++i) {
+            int pad = get_pad(i);
+            if (pad >= 0 && pad < XUSER_MAX_COUNT) taken[pad] = true;
+            else if (pad != kNoPad && i < index) ++nth;
+        }
+        for (device = 0; device < XUSER_MAX_COUNT && (taken[device] || nth-- > 0); ++device) {}
+        if (device == XUSER_MAX_COUNT) return nullptr;
+    }
+    // MCC makes one only for a controller it found itself, and doesn't look for new ones during a game
+    XINPUT_STATE state;
+    if (mng->p_input_device[device] == nullptr && AlphaRing::Input::GetXInputGetState(get_pad(index), &state))
+        mng->table->add_new_device(mng, device);
+    return mng->p_input_device[device];
 }
 
 int CGameManager::get_index(__int64 xuid) {
-    for (int i = 1; i < 4; ++i)
+    for (int i = 1; i < kMaxSeats; ++i)
         if (container.profiles[i].id == xuid)
             return i;
     return 0;
@@ -152,7 +174,7 @@ void CGameManager::apply_profiles() {
     auto p_mng = GameManager();
     if (!MCC::IsInGame() || !p_mng)
         return;
-    // Always use player 0's real XUID — fake XUIDs for players 1-3 are unknown to the original game functions
+    // Always use player 0's real XUID — fake XUIDs for players 2 and up are unknown to the original game functions
     auto xuid = get_xuid(0);
     if (!xuid)
         return;
@@ -164,7 +186,7 @@ void CGameManager::apply_profiles() {
     // it at any time from its own thread (Halo 3 does as a settings reload re-runs the match setup), and a copy of
     // player 1's profile without the pick in between was read as the player's armor (ApplyAll applies it again).
     static CUserProfile s_profile;
-    for (int i = 0; i < 4; ++i) {
+    for (int i = 0; i < kMaxSeats; ++i) {
         auto profile = get_profile(i);
         if (profile) {
             memcpy(&s_profile, base_profile, sizeof(CUserProfile));
@@ -203,7 +225,7 @@ static void send_after_match_start(DWORD delay_ms, bool teams, bool reload) {
         MATCH_LOG("deferred #{} firing", generation);
         if (teams) {
             std::lock_guard lock(AlphaRing::MenuSettings::Mutex());
-            for (int i = 0; i < 4; ++i)
+            for (int i = 0; i < kGameSeats; ++i)
                 AlphaRing::MenuSettings::ApplyPlayerTeam(i); // skips players not in the match
         }
         auto* e = GameEngine();

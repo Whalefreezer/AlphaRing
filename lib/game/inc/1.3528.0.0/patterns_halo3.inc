@@ -151,4 +151,230 @@ const OffsetPatterns kHalo3Patterns[] = {
     {&OFFSET_HALO3_PV_HUD_CANVAS, 0xad3148, Data, {
         Rel("F3 0F 11 1D ?? ?? ?? ?? 66 0F 6E 43 14 0F 5B C0 F3 0F 11 35", 0x4, 0x8, 0x0),
         Rel("F3 0F 10 05 ?? ?? ?? ?? F3 0F 11 44 24 30 F3 0F 11 4C 24 34", 0x4, 0x8, 0x0)}},
+    {&OFFSET_HALO3_PV_TLS_INDEX, 0xa39f9c, Data, {
+        Rel("8B 0D ?? ?? ?? ?? 65 48 8B 04 25 58 00 00 00 41 B8 10 01 00 00", 0x2, 0x6, 0x0),
+        Rel("44 8B 0D ?? ?? ?? ?? 41 BE 01 00 00 00 65 48 8B 04 25 58 00 00 00", 0x3, 0x7, 0x0)}},
+    {&OFFSET_HALO3_PF_PLAYERS_UPDATE, 0xe444c, Code, {
+        At("48 8B C4 48 89 48 08 55 53 56 57 41 54 41 55 41 56 41 57 48 8D 68 88", 0x0),
+        Rel("48 8D 4C 24 50 E8 ?? ?? ?? ?? 33 C9 E8 ?? ?? ?? ?? 48 8D 4C 24 50 E8 ?? ?? ?? ?? E8", 0x6, 0xa, 0x0)}},
+    {&OFFSET_HALO3_PF_PLAYER_NEW, 0xe20dc, Code, {
+        At("48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 57 48 83 EC 20 44 8B 0D ?? ?? ?? ?? 48 8B FA", 0x0),
+        Rel("44 8A 46 21 48 8D 54 24 40 41 8B CE E8 ?? ?? ?? ?? 3B C7 74", 0xd, 0x11, 0x0)}},
+    {&OFFSET_HALO3_PF_PLAYER_BACK, 0xe26b4, Code, {
+        At("48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 57 41 54 41 56 48 83 EC 50", 0x0),
+        Rel("E8 ?? ?? ?? ?? 8B 47 04 83 C8 08 89 47 04 48 8D 4C 24 48 E8", 0x1, 0x5, 0x0)}},
+    {&OFFSET_HALO3_PF_PLAYER_LEFT, 0xec624, Code, {
+        At("48 8B C4 55 56 57 41 54 41 55 41 56 41 57 48 8B EC 48 83 EC 60", 0x0),
+        Rel("C1 E1 10 41 0B CA E8 ?? ?? ?? ?? 41 B0 01 41 8A C0 48 83 C4 28", 0x7, 0xb, 0x0)}},
+    {&OFFSET_HALO3_PF_TICK_EFFECTS, 0x1b331c, Code, {
+        At("48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 57 41 54 41 55 41 56 41 57 48 83 EC 20 8B 0D ?? ?? ?? ?? 45 33 E4 65 48 8B 04 25 58 00 00 00 41 83 C9 FF", 0x0),
+        Rel("E8 ?? ?? ?? ?? B8 78 05 00 00 48 8B 04 38 44 38 B8 49 0F 00 00", 0x1, 0x5, 0x0)}},
+    {&OFFSET_HALO3_PF_CONTROL_UPDATE, 0xb414c, Code, {
+        At("48 8B C4 48 89 58 08 48 89 68 10 48 89 70 18 57 41 54 41 55 41 56 41 57 48 81 EC 80 00 00 00 44 8B 25", 0x0),
+        Rel("0F 28 CE E8 ?? ?? ?? ?? 48 8D 55 67 8B CB E8 ?? ?? ?? ?? 44 39 25 ?? ?? ?? ?? 75 ?? E8", 0x4, 0x8, 0x0)}},
+    {&OFFSET_HALO3_PF_CONTROL_USER, 0xf66ac, Code, {
+        At("48 8B C4 48 89 58 20 44 89 40 18 89 50 10 89 48 08", 0x0),
+        Rel("E8 ?? ?? ?? ?? 48 63 C3 48 8D 54 24 30 48 69 C8 88 00 00 00", 0x1, 0x5, 0x0)}},
+    {&OFFSET_HALO3_PF_CONTROL_ACTION, 0xf7178, Code, {
+        At("48 8B C4 48 89 58 08 48 89 68 10 48 89 70 18 48 89 78 20 41 56 48 83 EC 20 44 8B 05 ?? ?? ?? ?? 4C 8B F2 65 48 8B 04 25 58 00 00 00 33 D2", 0x0),
+        Rel("E8 ?? ?? ?? ?? 8B CB E8 ?? ?? ?? ?? 40 0F B6 F6 0F AB DE 83 C8 FF 48 83 C9 FF", 0x1, 0x5, 0x0)}},
+    {&OFFSET_HALO3_PF_CONTROL_DONE, 0xf9634, Code, {
+        At("8B 15 ?? ?? ?? ?? 65 48 8B 04 25 58 00 00 00 41 B8 C0 00 00 00 48 8B 04 D0 49 8B 14 00", 0x0),
+        Rel("48 8B 74 24 50 0F 28 74 24 20 48 83 C4 30 5F E9 ?? ?? ?? ??", 0x10, 0x14, 0x0)}},
+    {&OFFSET_HALO3_PF_CONTROL_SET_UNIT, 0xf76e4, Code, {
+        At("48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 57 48 83 EC 20 83 CD FF 8B DA", 0x0),
+        Rel("E8 ?? ?? ?? ?? 83 4C 9D 14 FF 48 8B 5C 24 40 48 8B 6C 24 48", 0x1, 0x5, 0x0)}},
+    {&OFFSET_HALO3_PF_OUTPUT_SET_UNIT, 0xf7810, Code, {
+        At("48 83 EC 28 44 8B CA 83 F9 FF 74 ?? 44 8B 05 ?? ?? ?? ?? 65 48 8B 04 25 58 00 00 00", 0x0),
+        Rel("E8 ?? ?? ?? ?? FF C3 83 FB 04 7C ?? 48 8B 5C 24 30 C6 87 0B 07 00 00 01", 0x1, 0x5, 0x0)}},
+    {&OFFSET_HALO3_PF_INPUT_READ, 0x1871bc, Code, {
+        At("48 8B C4 48 89 58 08 48 89 68 18 48 89 70 20 57 41 56 41 57 48 81 EC A0 00 00 00", 0x0),
+        Rel("E8 ?? ?? ?? ?? 45 33 DB 84 C0 74 ?? 4C 8D 15 ?? ?? ?? ?? 83 C8 FF 83 FF 02", 0x1, 0x5, 0x0)}},
+    {&OFFSET_HALO3_PV_PREFERENCES, 0x2228bc0, Data, {
+        Rel("4C 8D 1D ?? ?? ?? ?? 41 80 F2 01 43 F6 84 19 AF 0F 00 00 01", 0x3, 0x7, 0x0),
+        Rel("48 8D 05 ?? ?? ?? ?? BA 80 00 00 00 48 03 C1 48 8D 4C 24 30", 0x3, 0x7, 0x0)}},
+    {&OFFSET_HALO3_PF_SETTINGS_LOAD, 0x2f78a8, Code, {
+        At("48 89 5C 24 08 48 89 74 24 10 48 89 7C 24 20 55 41 54 41 55 41 56 41 57 48 8B EC 48 83 EC 60", 0x0),
+        Rel("48 83 3D ?? ?? ?? ?? 00 74 ?? 48 8B D3 41 8B C9 E8 ?? ?? ?? ?? 83 23 BF EB", 0x11, 0x15, 0x0)}},
+    {&OFFSET_HALO3_PF_PREFERENCES_DEFAULT, 0x18808c, Code, {
+        At("48 89 74 24 08 4C 89 6C 24 10 C7 01 00 00 F0 42", 0x0),
+        Rel("E8 ?? ?? ?? ?? C7 85 78 0E 00 00 3F 00 00 00 40 80 FF FF 74", 0x1, 0x5, 0x0)}},
+    {&OFFSET_HALO3_PF_PREFERENCES_ACTION, 0xd8a98, Code, {
+        At("0F B6 D1 41 B8 7F 00 00 00 83 FA 1D 0F 87 ?? ?? ?? ?? 0F 84", 0x0),
+        Rel("E8 ?? ?? ?? ?? 83 F8 4A 0F 8F ?? ?? ?? ?? 41 0F B6 CB 45 33 C0 4C 63 C8", 0x1, 0x5, 0x0)}},
+    {&OFFSET_HALO3_PF_SETTINGS_APPEARANCE, 0x2d8bb4, Code, {
+        At("48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 57 41 56 41 57 48 83 EC 20 45 33 FF 48 8D 5A 0E", 0x0),
+        Rel("E8 ?? ?? ?? ?? 48 8B 4D 48 BB 1F 00 00 00 83 65 50 00 89 5D 58", 0x1, 0x5, 0x0)}},
+    {&OFFSET_HALO3_PF_DIRECTOR, 0x130e64, Code, {
+        At("48 8B C4 48 89 58 08 48 89 68 10 48 89 70 18 57 48 83 EC 30 8B 0D", 0x0),
+        Rel("E8 ?? ?? ?? ?? F3 0F 10 05 ?? ?? ?? ?? 0F 28 74 24 70 4C 8D 9C 24 80 00 00 00", 0x1, 0x5, 0x0)}},
+    {&OFFSET_HALO3_PF_OBSERVER, 0x17e608, Code, {
+        At("48 8B C4 48 89 58 08 48 89 68 10 48 89 70 18 57 41 54 41 56 48 83 EC 40 8B 0D", 0x0),
+        Rel("49 8B 7B 30 0F 28 7C 24 60 49 8B E3 41 5F 41 5E 5D E9 ?? ?? ?? ??", 0x12, 0x16, 0x0)}},
+    {&OFFSET_HALO3_PF_HUD_USER, 0x2cf7f8, Code, {
+        At("48 8B C4 89 50 10 48 89 48 08 55 53 56 57 41 54 41 55 41 56 41 57 48 8D A8 78 F7 FF FF", 0x0),
+        Rel("E8 ?? ?? ?? ?? 8B CB E8 ?? ?? ?? ?? 8B D8 83 F8 FF 75 ?? 48 8B 5C 24 60 48 8B 74 24 68", 0x1, 0x5, 0x0)}},
+    {&OFFSET_HALO3_PF_FP_FRAME, 0x2c0c5c, Code, {
+        At("48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 57 41 56 41 57 48 83 EC 20 80 3D ?? ?? ?? ?? 00", 0x0),
+        Rel("41 8B DC 8B CB E8 ?? ?? ?? ?? 41 03 DD 83 FB 04 7C ?? E8 ?? ?? ?? ?? EB ?? E8", 0x13, 0x17, 0x0)}},
+    {&OFFSET_HALO3_PV_FP_DIRTY, 0x46bbbb8, Data, {
+        Rel("7C ?? C6 05 ?? ?? ?? ?? 00 48 8B 5C 24 40 48 8B 6C 24 48 48 8B 74 24 50", 0x4, 0x9, 0x0),
+        Rel("40 88 35 ?? ?? ?? ?? E8 ?? ?? ?? ?? EB ?? 0F B6 05 ?? ?? ?? ?? 4C 39 25 ?? ?? ?? ?? 0F 45 C6 88 05", 0x3, 0x7, 0x0)}},
+    {&OFFSET_HALO3_PF_NEXT_USER, 0xee660, Code, {
+        At("40 53 48 83 EC 20 8B 51 04 48 8B D9 8B 09 E8 ?? ?? ?? ?? 83 F8 FF", 0x0),
+        Rel("48 8D 4C 24 50 E8 ?? ?? ?? ?? 8B 4C 24 54 8A D0 8B 44 24 50", 0x6, 0xa, 0x0)}},
+    {&OFFSET_HALO3_NEXT_USER_RETURN_EFFECT, 0x1b381a, Code, {
+        At("48 8D 8C 24 A8 00 00 00 E8 ?? ?? ?? ?? 8B BC 24 AC 00 00 00 EB 06", 0xd)}},
+    {&OFFSET_HALO3_NEXT_USER_RETURN_ZOOM, 0x352a6d, Code, {
+        At("48 8D 4D 50 E8 ?? ?? ?? ?? 44 8B 55 54 41 83 C9 FF BA C0 00 00 00", 0x9)}},
+    {&OFFSET_HALO3_NEXT_USER_RETURN_DAMAGE, 0x3545dd, Code, {
+        At("48 8D 8D 00 01 00 00 E8 ?? ?? ?? ?? 44 8B B5 04 01 00 00 EB 06", 0xc)}},
+    {&OFFSET_HALO3_NEXT_USER_RETURN_PULL, 0x367562, Code, {
+        At("48 8D 8C 24 68 01 00 00 E8 ?? ?? ?? ?? 8B B4 24 6C 01 00 00 EB 06", 0xd)}},
+    {&OFFSET_HALO3_NEXT_USER_RETURN_HUD, 0x3b302d, Code, {
+        At("E8 ?? ?? ?? ?? 8B 7C 24 5C EB 06 83 FF FF 0F 95 C0 84 C0 74", 0x5)}},
+    {&OFFSET_HALO3_NEXT_USER_RETURN_MUZZLE, 0x2c18de, Code, {
+        At("83 7D AF FF 74 ?? 48 8D 4D AF E8 ?? ?? ?? ?? 4C 8B 55 B7 8B 5D B3 EB 06", 0xf)}},
+    {&OFFSET_HALO3_PF_RUMBLE, 0x18ed28, Code, {
+        At("48 8B C4 48 89 58 18 48 89 48 08 55 56 57 41 54 41 55 41 56 41 57 48 8B EC", 0x0),
+        Rel("E8 ?? ?? ?? ?? 8B CF 48 89 84 24 80 00 00 00 48 8B D8 E8 ?? ?? ?? ?? 48 8B CE", 0x1, 0x5, 0x0)}},
+    {&OFFSET_HALO3_PF_FP_FRAME_USER, 0x2c2c58, Code, {
+        At("40 53 48 83 EC 20 48 63 D9 8B CB E8 ?? ?? ?? ?? 65 48 8B 14 25 58 00 00 00", 0x0),
+        Rel("48 89 AC 24 50 01 00 00 E8 ?? ?? ?? ?? 41 8B CD E8 ?? ?? ?? ?? 84 C0 0F 85", 0x9, 0xd, 0x0)}},
+    {&OFFSET_HALO3_PF_FP_TICK_USER, 0x2c2d14, Code, {
+        At("48 8B C4 53 55 56 57 41 54 41 55 41 56 41 57 48 81 EC F8 00 00 00 0F 29 70 A8 45 33 FF", 0x0),
+        Rel("E8 ?? ?? ?? ?? 41 03 DC 83 FB 04 7C ?? E8 ?? ?? ?? ?? B8 78 05 00 00 48 8B 04 38", 0x1, 0x5, 0x0)}},
+    {&OFFSET_HALO3_PF_FP_SET_UNIT, 0x2c4990, Code, {
+        At("48 89 5C 24 10 89 4C 24 08 55 56 57 41 54 41 55 41 56 41 57 48 8B EC 48 83 EC 50 65 48 8B 04 25 58 00 00 00", 0x0),
+        Rel("E8 ?? ?? ?? ?? 83 24 3B F7 33 F6 48 81 C7 E8 11 00 00 48 03 FB", 0x1, 0x5, 0x0)}},
+    {&OFFSET_HALO3_PF_FP_EVENT, 0x2c1e60, Code, {
+        At("48 8B C4 48 89 58 08 48 89 68 18 48 89 70 20 89 50 10 57 41 54 41 55 41 56 41 57 48 83 EC 30 44 8B F9", 0x0),
+        Rel("45 8B CB 45 8B C2 8B D0 8B CB 48 83 C4 20 5B E9 ?? ?? ?? ??", 0x10, 0x14, 0x0)}},
+    {&OFFSET_HALO3_PF_FP_HIDE, 0x2c1d70, Code, {
+        At("48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 57 41 54 41 55 41 56 41 57 48 83 EC 20 44 8B 05 ?? ?? ?? ?? 33 ED", 0x0),
+        Rel("3B D8 74 ?? 41 8A D6 8B CB E8 ?? ?? ?? ?? 83 FE 02 75 ?? 8B CB E8", 0xa, 0xe, 0x0)}},
+    {&OFFSET_HALO3_PF_FP_OBJECT_GONE, 0x2c1a5c, Code, {
+        At("48 8B C4 48 89 58 08 48 89 68 10 48 89 70 18 48 89 78 20 41 54 41 56 41 57 48 83 EC 50 8B 15 ?? ?? ?? ?? 33 DB", 0x0)}},
+    {&OFFSET_HALO3_PF_FP_POSE, 0x184b08, Code, {
+        At("48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 57 41 54 41 55 41 56 41 57 48 83 EC 20 33 DB 49 63 E8", 0x0),
+        Rel("E8 ?? ?? ?? ?? 0F B7 C7 25 FF 7F 00 00 48 6B C8 34 48 8B 44 24 30", 0x1, 0x5, 0x0)}},
+    {&OFFSET_HALO3_PF_FP_SWAY, 0x184d64, Code, {
+        At("40 53 48 83 EC 20 44 8B 05 ?? ?? ?? ?? 48 8B DA 65 48 8B 04 25 58 00 00 00 41 BA 88 00 00 00", 0x0),
+        Rel("E8 ?? ?? ?? ?? 84 C0 48 8D 4D B7 49 0F 44 CE 4C 8B F1 4C 8D 45 EF", 0x1, 0x5, 0x0)}},
+    {&OFFSET_HALO3_PV_INTERPOLATION, 0xa5d358, Data, {
+        Rel("48 8B 05 ?? ?? ?? ?? 48 03 CD 83 4C 01 04 FF 48 8B 5C 24 50", 0x3, 0x7, 0x0),
+        Rel("4C 8B 1D ?? ?? ?? ?? 44 8B C2 48 69 C8 F4 3E A2 01 4C 03 D9", 0x3, 0x7, 0x0)}},
+    {&OFFSET_HALO3_PV_INTERPOLATE, 0x8a2e71, Data, {
+        Rel("41 B8 88 00 00 00 40 38 3D ?? ?? ?? ?? 4C 8B DA 8B D1 0F 84", 0x9, 0xd, 0x0),
+        Rel("0F 29 78 C8 44 38 05 ?? ?? ?? ?? 48 8B FA 4C 8B D1 74 ?? 4C 8B C3", 0x7, 0xb, 0x0)}},
+    {&OFFSET_HALO3_PF_NODE_BLEND, 0x183dc0, Code, {
+        At("48 8B C4 48 89 58 08 48 89 70 10 57 48 83 EC 60 48 8B FA", 0x0),
+        Rel("49 03 CA 49 03 CF 48 03 CE E8 ?? ?? ?? ?? 41 B8 88 00 00 00", 0xa, 0xe, 0x0)}},
+    {&OFFSET_HALO3_PV_VIEWS, 0x2d2f680, Data, {
+        Rel("48 8D 3D ?? ?? ?? ?? 45 33 FF 48 89 79 08 4C 89 41 10 48 8B F1", 0x3, 0x7, 0x0),
+        Rel("48 8D 05 ?? ?? ?? ?? 4C 69 C9 20 28 00 00 4C 03 C8 0F 84 ?? ?? ?? ?? E8", 0x3, 0x7, 0x0)}},
+    {&OFFSET_HALO3_PF_VIEW_COUNT, 0x185394, Code, {
+        At("48 83 EC 28 83 49 0C FF 45 33 DB 44 89 59 08 4C 8B C9", 0x0),
+        Rel("E8 ?? ?? ?? ?? 8B 44 24 44 89 85 A0 03 00 00 8B 7C 24 40 44 8B FF", 0x1, 0x5, 0x0)}},
+    {&OFFSET_HALO3_RENDER_VIEW_COUNT_RETURN, 0x18561a, Code, {
+        At("E8 ?? ?? ?? ?? 8B 44 24 44 89 85 A0 03 00 00 8B 7C 24 40 44 8B FF", 0x5)}},
+    {&OFFSET_HALO3_PF_VIEW_PREPARE, 0x1854c8, Code, {
+        At("48 89 5C 24 08 57 48 83 EC 20 83 3D ?? ?? ?? ?? 03 8B FA 48 8B D9", 0x0),
+        Rel("48 8B 4F 08 48 8B 5C 24 50 48 8B 74 24 58 48 83 C4 40 5F E9 ?? ?? ?? ??", 0x14, 0x18, 0x0)}},
+    {&OFFSET_HALO3_PF_VIEW_DRAW, 0x286a14, Code, {
+        At("48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 57 41 56 41 57 48 83 EC 40 8B 3D", 0x0),
+        Rel("E8 ?? ?? ?? ?? 03 FB 49 81 C5 20 28 00 00 41 3B FF 7C ?? 8B 9D 90 03 00 00", 0x1, 0x5, 0x0)}},
+    {&OFFSET_HALO3_PV_D3D_DEVICE, 0x46bb830, Data, {
+        Rel("48 8B 0D ?? ?? ?? ?? 33 C0 41 B5 01 48 89 8C 24 80 00 00 00", 0x3, 0x7, 0x0),
+        Rel("48 8B 0D ?? ?? ?? ?? 4C 8D 8D 88 00 00 00 45 33 C0 48 8D 55 D0", 0x3, 0x7, 0x0)}},
+    {&OFFSET_HALO3_PF_QUERY_NEW, 0x2ab6d4, Code, {
+        At("40 53 48 83 EC 20 48 8B D9 48 8B 49 08 48 85 C9 74 ?? 48 8B 01 FF 50 10 48 83 63 08 00", 0x0),
+        Rel("FF 90 E8 00 00 00 85 C0 74 ?? 83 F8 01 74 ?? 48 8B CB E8 ?? ?? ?? ??", 0x13, 0x17, 0x0)}},
+    {&OFFSET_HALO3_PV_HIDDEN_WALLS, 0xab37a0, Data, {
+        Rel("4C 8D 3D ?? ?? ?? ?? 41 BC 64 00 00 00 48 63 CF 40 32 F6 48 8B D9", 0x3, 0x7, 0x0),
+        Rel("4C 8D 2D ?? ?? ?? ?? 49 63 D9 48 8D 34 9D 00 00 00 00 46 8B 9C 2E D0 FF 00 00", 0x3, 0x7, 0x0)}},
+    {&OFFSET_HALO3_PV_HIDDEN_LIGHTS, 0xac7f90, Data, {
+        Rel("48 8D 05 ?? ?? ?? ?? 45 8B C8 48 03 F8 44 8B C2 8B D1 33 DB", 0x3, 0x7, 0x0),
+        Rel("48 8D 05 ?? ?? ?? ?? 8B EA 8B F1 8B D1 45 8B CE 49 69 DE 08 2C 00 00", 0x3, 0x7, 0x0)}},
+    {&OFFSET_HALO3_PV_VIEW_NEEDS, 0x46bbae0, Data, {
+        Rel("FF C3 48 FF C7 41 3B DF 7C ?? 8B 0D ?? ?? ?? ?? 48 8D 15 ?? ?? ?? ?? 8B 05", 0xc, 0x10, 0x0),
+        Rel("09 05 ?? ?? ?? ?? 41 0F BF 04 2C 89 44 24 30 44 89 7C 24 28", 0x2, 0x6, -0x4)}},
+    {&OFFSET_HALO3_PF_EXPOSURE_ADAPT, 0x287288, Code, {
+        At("4C 8B DC 53 55 56 57 41 54 48 83 EC 60 0F 29 74 24 50", 0x0),
+        Rel("E8 ?? ?? ?? ?? 4D 8B CC C7 44 24 20 20 00 00 00 4D 8B C7 49 8B D6", 0x1, 0x5, 0x0)}},
+    {&OFFSET_HALO3_PF_EXPOSURE_KEEP, 0x287634, Code, {
+        At("48 89 5C 24 18 55 56 57 48 8B EC 48 81 EC 80 00 00 00 48 8B F9", 0x0),
+        Rel("E8 ?? ?? ?? ?? 0F 28 74 24 60 4C 8D 5C 24 70 49 8B 6B 18 8B C3", 0x1, 0x5, 0x0)}},
+    {&OFFSET_HALO3_PF_TEXTURE_READABLE, 0x2a2258, Code, {
+        At("40 53 48 83 EC 20 48 8B 01 4C 8D 4C 24 38 48 83 64 24 38 00", 0x0),
+        Rel("E8 ?? ?? ?? ?? 48 8B D0 48 85 C0 75 ?? 48 8B 4D 20 48 8D 55 28", 0x1, 0x5, 0x0)}},
+    {&OFFSET_HALO3_PF_CONSTANTS_WRITE, 0x2af248, Code, {
+        At("48 89 5C 24 10 48 89 6C 24 18 56 57 41 56 48 83 EC 30 48 83 79 08 00", 0x0),
+        Rel("48 C1 E1 04 48 8D 05 ?? ?? ?? ?? 48 03 C8 E8 ?? ?? ?? ?? 48 83 C4 28 C3", 0xf, 0x13, 0x0)}},
+    {&OFFSET_HALO3_PV_CONSTANT_BUFFERS, 0x2d3a470, Data, {
+        Rel("48 8D 1D ?? ?? ?? ?? 45 8B D0 4F 8D 0C 5B 4D 03 C9 41 8D 40 40", 0x3, 0x7, 0x0),
+        Rel("4C 8D 35 ?? ?? ?? ?? 80 7C 37 04 FF 74 ?? 0F B6 44 37 04 48 8D 1C 40", 0x3, 0x7, 0x0)}},
+    {&OFFSET_HALO3_PF_FP_USER_WITH_WEAPON, 0x2c1310, Code, {
+        At("8B 15 ?? ?? ?? ?? 44 8B D1 65 48 8B 04 25 58 00 00 00 41 83 C9 FF", 0x0),
+        Rel("E8 ?? ?? ?? ?? 48 63 E8 83 FD FF 0F 84 ?? ?? ?? ?? 8B D7 8B CD E8 ?? ?? ?? ?? 4C 63 D0", 0x1, 0x5, 0x0)}},
+    {&OFFSET_HALO3_PF_FP_MARKERS, 0x2c13b8, Code, {
+        At("48 8B C4 48 89 58 08 66 44 89 48 20 4C 89 40 18 89 50 10", 0x0),
+        Rel("E8 ?? ?? ?? ?? 4C 8B 55 B7 66 85 C0 74 ?? F2 0F 10 45 1F 40 B7 01", 0x1, 0x5, 0x0)}},
+    {&OFFSET_HALO3_PF_EFFECTS_FP_WEAPON, 0x14e710, Code, {
+        At("48 8B C4 48 89 58 08 48 89 68 10 48 89 70 18 48 89 78 20 41 54 41 56 41 57 48 83 EC 40 44 8B 0D ?? ?? ?? ?? 8B E9", 0x0),
+        Rel("43 89 54 0B 30 43 8B 54 0B 3C E8 ?? ?? ?? ?? 48 83 C4 20 5B", 0xb, 0xf, 0x0)}},
+    {&OFFSET_HALO3_PF_EFFECT_NODE, 0x154ce0, Code, {
+        At("40 53 48 83 EC 20 45 33 C9 49 8B D8 4C 8B D1 66 83 FA FE", 0x0),
+        Rel("48 8B CF E8 ?? ?? ?? ?? 4C 8D 45 A0 48 8B D6 48 8D 4D C8 E8", 0x4, 0x8, 0x0)}},
+    {&OFFSET_HALO3_PF_EFFECT_NODE_NOW, 0x154dd4, Code, {
+        At("48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 40 49 8B F0", 0x0),
+        Rel("E8 ?? ?? ?? ?? 48 8D 53 0C 4C 8B C7 48 8D 4C 24 20 E8 ?? ?? ?? ?? 41 B3 01", 0x1, 0x5, 0x0)}},
+    {&OFFSET_HALO3_PF_PARTICLES_SORT, 0x222694, Code, {
+        At("48 89 5C 24 10 48 89 6C 24 18 89 4C 24 08 56 57 41 55", 0x0),
+        Rel("48 83 C1 08 E8 ?? ?? ?? ?? 8B 8B F4 27 00 00 48 83 C4 20 5B E9 ?? ?? ?? ??", 0x15, 0x19, 0x0)}},
+    {&OFFSET_HALO3_PF_PARTICLES_DRAW, 0x223c2c, Code, {
+        At("83 FA 01 0F 85 ?? ?? ?? ?? 48 8B C4 48 89 58 08 48 89 68 10", 0x0),
+        Rel("E8 ?? ?? ?? ?? 8B D7 41 8B CE E8 ?? ?? ?? ?? 8B D7 41 8B CE E8 ?? ?? ?? ?? 4C 69 E7 04 12 00 00", 0x1, 0x5, 0x0)}},
+    {&OFFSET_HALO3_PF_BEAMS_DRAW, 0x22663c, Code, {
+        At("48 8B C4 48 89 58 08 48 89 68 10 48 89 70 18 57 41 54 41 55 41 56 41 57 48 81 EC 80 00 00 00 41 BC 01 00 00 00", 0x0),
+        Rel("E8 ?? ?? ?? ?? 8B D7 41 8B CE E8 ?? ?? ?? ?? 4C 69 E7 04 12 00 00 4C 8D 2D", 0x1, 0x5, 0x0)}},
+    {&OFFSET_HALO3_PF_TRAILS_DRAW, 0x2279b0, Code, {
+        At("48 8B C4 48 89 58 08 48 89 68 18 48 89 70 20 57 41 54 41 55 41 56 41 57 48 81 EC 80 00 00 00", 0x0),
+        Rel("8B AB F4 27 00 00 33 C9 E8 ?? ?? ?? ?? 33 D2 8B CD E8 ?? ?? ?? ?? 33 F6", 0x12, 0x16, 0x0)}},
+    {&OFFSET_HALO3_PF_CAMERA_OF_USER, 0x17eb20, Code, {
+        At("48 83 EC 28 4C 63 D1 45 33 C9 41 83 FA FF 74 ?? 41 8B CA", 0x0),
+        Rel("E8 ?? ?? ?? ?? 4C 8D 5C 24 40 48 85 C0 49 8B 5B 38 48 8D 0D", 0x1, 0x5, 0x0)}},
+    {&OFFSET_HALO3_PV_SORTING_CAMERA, 0x46bb6b8, Data, {
+        Rel("48 0F 45 C8 48 89 0D ?? ?? ?? ?? 49 8B E3 41 5F 41 5E 41 5D", 0x7, 0xb, 0x0),
+        Rel("48 8B 05 ?? ?? ?? ?? 48 8D 54 24 20 F3 0F 10 51 30 0F 28 C2", 0x3, 0x7, 0x0)}},
+    {&OFFSET_HALO3_PV_SOUND_STATE, 0xa49150, Data, {
+        Rel("48 8B 05 ?? ?? ?? ?? 8D 4D 03 41 83 CF FF 89 B0 24 02 00 00", 0x3, 0x7, 0x0),
+        Rel("48 8B 15 ?? ?? ?? ?? 33 F6 85 DB 0F 94 C0 3A 82 9B 00 00 00", 0x3, 0x7, 0x0)}},
+    {&OFFSET_HALO3_PF_SOUND_NEAREST, 0xabcec, Code, {
+        At("48 8B C4 48 89 58 10 48 89 68 18 56 57 41 54 41 56", 0x0),
+        Rel("E8 ?? ?? ?? ?? 48 8B 8C 24 90 00 00 00 89 01 83 F8 FF 0F 84", 0x1, 0x5, 0x0)}},
+    {&OFFSET_HALO3_PF_SOUND_DISTANCE, 0xabeb4, Code, {
+        At("40 55 48 8B EC 48 81 EC 80 00 00 00 8A 42 03 4C 8B C2", 0x0),
+        Rel("E8 ?? ?? ?? ?? 0F 28 F0 66 FF C3 66 41 3B 9E 9C 02 00 00 7D", 0x1, 0x5, 0x0)}},
+    {&OFFSET_HALO3_PF_SOUND_PLACE, 0xf9888, Code, {
+        At("48 8B C4 48 89 58 08 48 89 70 10 48 89 78 18 55 41 54 41 57 48 8D 68 D8", 0x0),
+        Rel("44 88 B8 9B 00 00 00 44 88 B8 9D 00 00 00 E8 ?? ?? ?? ?? EB", 0xf, 0x13, 0x0)}},
+    {&OFFSET_HALO3_PV_SOUND_PLACES, 0x2154680, Data, {
+        Rel("48 8D 0D ?? ?? ?? ?? 0F 28 4D 97 0F 11 40 0C 89 58 08 0F 28 45 A7", 0x3, 0x7, 0x0),
+        Rel("48 2B F5 83 EB 01 79 ?? 48 8D 0D ?? ?? ?? ?? FF 15 ?? ?? ?? ?? 48 8D 0D ?? ?? ?? ?? FF 15", 0xb, 0xf, 0x0)}},
+    {&OFFSET_HALO3_PF_SOUND_BSP, 0x9bb88, Code, {
+        At("48 8B 05 ?? ?? ?? ?? 45 33 C0 4C 8B 0D ?? ?? ?? ?? 44 39 40 1C 75 ?? 41 8B D0", 0x0),
+        Rel("E8 ?? ?? ?? ?? 45 33 C9 48 89 45 C0 44 8B C3 48 8D 4C 24 28", 0x1, 0x5, 0x0)}},
+    {&OFFSET_HALO3_PF_SOUND_MUFFLED, 0x2315b8, Code, {
+        At("40 53 48 83 EC 20 45 8B D0 44 8B DA 48 8B D9 41 3B D0", 0x0),
+        Rel("E8 ?? ?? ?? ?? 4C 8B 44 24 20 49 8B D7 48 8B CB 0F 28 F0 E8", 0x1, 0x5, 0x0)}},
+    {&OFFSET_HALO3_PV_SOUND_MUFFLED_MAX, 0x84742c, Data, {
+        Rel("F3 0F 59 05 ?? ?? ?? ?? F3 0F 2C C0 66 89 43 58 49 8B 04 3E", 0x4, 0x8, 0x0),
+        Rel("F3 0F 59 05 ?? ?? ?? ?? 48 8B 9C 24 E8 00 00 00 F3 0F 2C C0", 0x4, 0x8, 0x0)}},
+    {&OFFSET_HALO3_PF_AXES, 0x11f958, Code, {
+        At("48 83 EC 28 C7 01 00 00 80 3F F2 0F 10 02 F2 0F 11 41 04", 0x0),
+        Rel("E8 ?? ?? ?? ?? F2 0F 10 06 48 8D 55 F7 8B 46 08 48 8D 4D 87", 0x1, 0x5, 0x0)}},
+    {&OFFSET_HALO3_PF_TO_LOCAL, 0x120c9c, Code, {
+        At("48 83 EC 18 F3 0F 10 09 F3 0F 10 15 ?? ?? ?? ?? 0F 2E CA F3 0F 10 2A F3 0F 10 62 04 0F 29 34 24", 0x0),
+        Rel("89 45 C0 E8 ?? ?? ?? ?? F3 0F 10 7C 24 30 F3 0F 10 74 24 34", 0x4, 0x8, 0x0)}},
 };

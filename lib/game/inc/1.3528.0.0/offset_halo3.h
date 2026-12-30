@@ -89,6 +89,94 @@ DefOffset(OFFSET_HALO3_VIEW_SETUP_TITLE_SAFE_RETURN, 0x282F10) // where the view
 DefOffset(OFFSET_HALO3_PV_HUD_DRAWING_PLAYER, 0xAD317C) // int user whose HUD is being drawn
 DefOffset(OFFSET_HALO3_PV_HUD_CANVAS, 0xAD3148) // float width, height of that user's HUD virtual canvas
 
+// Players beyond the four Halo 3 has room for (halo3/extra). "User": a local player's number, 0 to 3.
+DefOffset(OFFSET_HALO3_PV_TLS_INDEX, 0xA39F9C) // the module's thread-local storage: the thread's game state is behind it
+// ... the simulation
+DefOffset(OFFSET_HALO3_PF_PLAYERS_UPDATE, 0xE444C)   // void (update*) - hands each player their action for the tick
+DefOffset(OFFSET_HALO3_PF_PLAYER_NEW, 0xE20DC)       // int (int index, options*, bool)
+DefOffset(OFFSET_HALO3_PF_PLAYER_BACK, 0xE26B4)       // void (int player, options*, bool) - one who left
+DefOffset(OFFSET_HALO3_PF_PLAYER_LEFT, 0xEC624)       // void (int player)
+DefOffset(OFFSET_HALO3_PF_TICK_EFFECTS, 0x1B331C)    // void () - in a tick, right after the first person weapons
+DefOffset(OFFSET_HALO3_PF_CONTROL_UPDATE, 0xB414C)   // void (float, float dt, float game_dt) - the users' input to actions
+DefOffset(OFFSET_HALO3_PF_CONTROL_USER, 0xF66AC)     // void (int player, int user, int user, float dt, float game_dt)
+DefOffset(OFFSET_HALO3_PF_CONTROL_ACTION, 0xF7178)   // void (int user, action*) - the action a user's control amounts to
+DefOffset(OFFSET_HALO3_PF_CONTROL_DONE, 0xF9634)     // void (int user)
+DefOffset(OFFSET_HALO3_PF_CONTROL_SET_UNIT, 0xF76E4) // void (int user, int unit) - a user gets another body, or none
+DefOffset(OFFSET_HALO3_PF_OUTPUT_SET_UNIT, 0xF7810)  // void (int user, int unit)
+DefOffset(OFFSET_HALO3_PF_INPUT_READ, 0x1871BC)      // bool (int user, raw input*, bool)
+// each user's: look speed, inverted look, buttons (0x21C bytes); at +0xF94 their input (0x518 bytes); at +0x23FC a flag
+DefOffset(OFFSET_HALO3_PV_PREFERENCES, 0x2228BC0)
+DefOffset(OFFSET_HALO3_PF_SETTINGS_LOAD, 0x2F78A8)   // void (int user, settings*) - from the user's MCC profile
+DefOffset(OFFSET_HALO3_PF_PREFERENCES_DEFAULT, 0x18808C) // void (preferences*)
+DefOffset(OFFSET_HALO3_PF_PREFERENCES_ACTION, 0xD8A98) // int (char) - the game's number for an action of MCC's mapping
+DefOffset(OFFSET_HALO3_PF_SETTINGS_APPEARANCE, 0x2D8BB4) // void (const settings*, c_player_appearance*)
+// ... the last steps of a frame, before the state goes to the thread that draws
+DefOffset(OFFSET_HALO3_PF_DIRECTOR, 0x130E64)        // void (float dt)
+DefOffset(OFFSET_HALO3_PF_OBSERVER, 0x17E608)        // void (float dt) - the cameras
+DefOffset(OFFSET_HALO3_PF_HUD_USER, 0x2CF7F8)        // void (void* user's HUD, int user, float dt)
+DefOffset(OFFSET_HALO3_PF_FP_FRAME, 0x2C0C5C)        // void () - first person: the last per-user step of a frame
+DefOffset(OFFSET_HALO3_PV_FP_DIRTY, 0x46BBBB8)       // char: it has something to do
+DefOffset(OFFSET_HALO3_PF_NEXT_USER, 0xEE660)           // bool ({player, user}*) - the next user who has the player
+// ... where these ask it for the next
+DefOffset(OFFSET_HALO3_NEXT_USER_RETURN_EFFECT, 0x1B381A) // screen effects, shake, rumble
+DefOffset(OFFSET_HALO3_NEXT_USER_RETURN_ZOOM, 0x352A6D)   // a unit made to stop zooming
+DefOffset(OFFSET_HALO3_NEXT_USER_RETURN_DAMAGE, 0x3545DD) // damage
+DefOffset(OFFSET_HALO3_NEXT_USER_RETURN_PULL, 0x367562)   // aim pulled by a melee lunge or recoil
+DefOffset(OFFSET_HALO3_NEXT_USER_RETURN_HUD, 0x3B302D)    // a message on the HUD
+DefOffset(OFFSET_HALO3_NEXT_USER_RETURN_MUZZLE, 0x2C18DE) // tracers starting at the muzzle seen in first person
+DefOffset(OFFSET_HALO3_PF_RUMBLE, 0x18ED28)          // uint64 (user's rumble*) - as XINPUT_VIBRATION, and the triggers
+// ... first person arms
+DefOffset(OFFSET_HALO3_PF_FP_FRAME_USER, 0x2C2C58)   // void (int user)
+DefOffset(OFFSET_HALO3_PF_FP_TICK_USER, 0x2C2D14)    // void (int user)
+DefOffset(OFFSET_HALO3_PF_FP_SET_UNIT, 0x2C4990)     // bool (int user, int unit, bool)
+DefOffset(OFFSET_HALO3_PF_FP_EVENT, 0x2C1E60)        // void (int unit, int, int event, int hand) - fire, reload, melee...
+DefOffset(OFFSET_HALO3_PF_FP_HIDE, 0x2C1D70)         // void (int unit, bool)
+DefOffset(OFFSET_HALO3_PF_FP_OBJECT_GONE, 0x2C1A5C)  // void (int object) - a weapon or unit is deleted
+DefOffset(OFFSET_HALO3_PF_FP_POSE, 0x184B08)         // bool (int user, int weapon, int hand, node**, int* count) - between ticks
+DefOffset(OFFSET_HALO3_PF_FP_SWAY, 0x184D64)         // bool (int user, node*) - what the arms do to the camera
+DefOffset(OFFSET_HALO3_PV_INTERPOLATION, 0xA5D358)   // the store with the poses of the last ticks*
+DefOffset(OFFSET_HALO3_PV_INTERPOLATE, 0x8A2E71)     // char: movement is smoothed between ticks
+DefOffset(OFFSET_HALO3_PF_NODE_BLEND, 0x183DC0)      // void (node* from, node* to, float, node* out)
+// ... the views
+DefOffset(OFFSET_HALO3_PV_VIEWS, 0x2D2F680)          // the four view objects, 0x2820 bytes each
+DefOffset(OFFSET_HALO3_PF_VIEW_COUNT, 0x185394)      // int* (int* out)
+DefOffset(OFFSET_HALO3_RENDER_VIEW_COUNT_RETURN, 0x18561A) // where the renderer's call to it returns
+DefOffset(OFFSET_HALO3_PF_VIEW_PREPARE, 0x1854C8)    // void (view*, int index)
+DefOffset(OFFSET_HALO3_PF_VIEW_DRAW, 0x286A14)       // void (view*)
+DefOffset(OFFSET_HALO3_PV_D3D_DEVICE, 0x46BB830)     // ID3D11Device*
+DefOffset(OFFSET_HALO3_PF_QUERY_NEW, 0x2AB6D4)       // void ({_, query*}*) - a new occlusion query, letting go of the old
+DefOffset(OFFSET_HALO3_PV_HIDDEN_WALLS, 0xAB37A0)    // which wall pieces were hidden from whom (extra/Views.cpp)
+DefOffset(OFFSET_HALO3_PV_HIDDEN_LIGHTS, 0xAC7F90)   // ... and which lights
+DefOffset(OFFSET_HALO3_PV_VIEW_NEEDS, 0x46BBAE0)     // 8 bytes: what the last view drew needs, and at +0x10 int[4] each user's
+DefOffset(OFFSET_HALO3_PF_EXPOSURE_ADAPT, 0x287288)  // void (settings*, exposure*, flags, 4 floats) - reads the oldest
+DefOffset(OFFSET_HALO3_PF_EXPOSURE_KEEP, 0x287634)   // void (exposure*, int surface) - copies the surface to be read later
+DefOffset(OFFSET_HALO3_PF_TEXTURE_READABLE, 0x2A2258) // ID3D11Resource* (texture*) - its copy the CPU can read
+DefOffset(OFFSET_HALO3_PF_CONSTANTS_WRITE, 0x2AF248) // void (buffer*, int offset, const void*, int size) - shader constants
+DefOffset(OFFSET_HALO3_PV_CONSTANT_BUFFERS, 0x2D3A470) // 0x30 bytes each: +8 the contents, +0x18 ID3D11Buffer*
+// ... effects, drawn for the eyes of one user or of nobody in particular (-1)
+DefOffset(OFFSET_HALO3_PF_FP_USER_WITH_WEAPON, 0x2C1310) // int (int weapon)
+DefOffset(OFFSET_HALO3_PF_FP_MARKERS, 0x2C13B8)       // short (int weapon, int marker, void* out, short most)
+DefOffset(OFFSET_HALO3_PF_EFFECTS_FP_WEAPON, 0x14E710) // void (int user, int weapon, bool comes)
+DefOffset(OFFSET_HALO3_PF_EFFECT_NODE, 0x154CE0)      // void (effect*, short node, matrix* out)
+DefOffset(OFFSET_HALO3_PF_EFFECT_NODE_NOW, 0x154DD4)  // void (effect*, short node, matrix* out, bool)
+DefOffset(OFFSET_HALO3_PF_PARTICLES_SORT, 0x222694)  // void (int user)
+DefOffset(OFFSET_HALO3_PF_PARTICLES_DRAW, 0x223C2C)  // void (int user, int pass)
+DefOffset(OFFSET_HALO3_PF_BEAMS_DRAW, 0x22663C)      // void (int user, int pass)
+DefOffset(OFFSET_HALO3_PF_TRAILS_DRAW, 0x2279B0)     // void (int user, int pass)
+DefOffset(OFFSET_HALO3_PF_CAMERA_OF_USER, 0x17EB20)  // camera* (int user)
+DefOffset(OFFSET_HALO3_PV_SORTING_CAMERA, 0x46BB6B8) // camera*: the one particles are sorted for
+// ... sound
+DefOffset(OFFSET_HALO3_PV_SOUND_STATE, 0xA49150)     // the sound state*, with an ear for each user
+DefOffset(OFFSET_HALO3_PF_SOUND_NEAREST, 0xABCEC)    // int (source*, float nearest, float farthest, float* distance) - an ear, or -1
+DefOffset(OFFSET_HALO3_PF_SOUND_DISTANCE, 0xABEB4)   // float (int ear, source*) - squared
+DefOffset(OFFSET_HALO3_PF_SOUND_PLACE, 0xF9888)      // void () - takes the list of sounds and where each is
+DefOffset(OFFSET_HALO3_PV_SOUND_PLACES, 0x2154680)   // ... that list
+DefOffset(OFFSET_HALO3_PF_SOUND_BSP, 0x9BB88)        // void* (int)
+DefOffset(OFFSET_HALO3_PF_SOUND_MUFFLED, 0x2315B8)   // float (void* bsp, uint8 from, uint8 to)
+DefOffset(OFFSET_HALO3_PV_SOUND_MUFFLED_MAX, 0x84742C) // float
+DefOffset(OFFSET_HALO3_PF_AXES, 0x11F958)            // void (matrix*, const vector* forward, const vector* up)
+DefOffset(OFFSET_HALO3_PF_TO_LOCAL, 0x120C9C)        // void (const matrix*, const vector*, vector* out)
+
 struct halo3_teb_data_definition {
     void* zero;
     void* actor;

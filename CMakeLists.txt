@@ -69,10 +69,10 @@ add_compile_definitions(_DISABLE_CONSTEXPR_MUTEX_CONSTRUCTOR)
 add_compile_definitions(WRAPPER_DLL_NAME="${WRAPPER_DLL_NAME}")
 add_compile_definitions(GAME_VERSION="${VERSION}")
 
-# experiments toward more than four players (src/lab); never in a build to play with
-option(ALPHARING_LAB "Build the experiments in src/lab" OFF)
-if (ALPHARING_LAB)
-    add_compile_definitions(ALPHARING_LAB)
+# controllers played by a script, for testing (src/input/TestPads.h); not for a build to play with
+option(ALPHARING_TEST "Take the controllers from a file shared with a script" OFF)
+if (ALPHARING_TEST)
+    add_compile_definitions(ALPHARING_TEST)
 endif()
 
 file(GLOB_RECURSE CORE_SRC CONFIGURE_DEPENDS

@@ -3,7 +3,8 @@
 
 #include "mcc/module/entry/PreservingThunk.h"
 #include "mcc/splitscreen/LeftRight.h"
-#include "lab/Lab.h"
+
+namespace Halo3::Entry::Extra { bool PaintGrid(); }
 
 namespace Halo3::Entry::Splitscreen {
     namespace LeftRight = MCC::Splitscreen::LeftRight;
@@ -25,12 +26,7 @@ namespace Halo3::Entry::Splitscreen {
     }
 
     Halo3Entry(entry_bars, OFFSET_HALO3_PF_DRAW_SPLITSCREEN_BARS, void, draw_bars) {
-#ifdef ALPHARING_LAB
-        __int64 module = entry_bars.m_target - entry_bars.m_offset;
-        if (Lab::PaintGrid((void (*)(short*, unsigned))(module + OFFSET_HALO3_PF_FILL_RECT),
-                           *(short*)(module + OFFSET_HALO3_PV_SCREEN_SIZE), *(short*)(module + OFFSET_HALO3_PV_SCREEN_SIZE + 4)))
-            return;
-#endif
+        if (Extra::PaintGrid()) return; // more than four players (extra/Views.cpp)
         if (!LeftRight::PaintDividers(kGame, entry_bars.m_target - entry_bars.m_offset))
             ((draw_bars_t)entry_bars.m_pOriginal)();
     }
@@ -52,20 +48,6 @@ namespace Halo3::Entry::Splitscreen {
     }
 
     Halo3Entry(entry_hud_resolution, OFFSET_HALO3_PF_HUD_RESOLUTION, int, hud_resolution, int user) {
-#ifdef ALPHARING_LAB
-        // on a grid every view has the screen's shape: laid out as with four players, however many there are
-        auto game_data = *(unsigned char**)(__readgsqword(0x58) + 8ull * *(unsigned*)(
-            entry_hud_resolution.m_target - entry_hud_resolution.m_offset + 0xA39F9C));
-        auto views = (short*)(*(unsigned char**)(game_data + 0x110) + 0xB4);
-        short own = *views;
-        if (Lab::Get()->grid) {
-            *views = 4;
-            int quarter = ((hud_resolution_t)entry_hud_resolution.m_pOriginal)(user);
-            *views = own;
-            return LeftRight::HudResolution(kGame, entry_hud_resolution.m_target - entry_hud_resolution.m_offset,
-                                            s_state, user, quarter);
-        }
-#endif
         int resolution = ((hud_resolution_t)entry_hud_resolution.m_pOriginal)(user);
         return LeftRight::HudResolution(kGame, entry_hud_resolution.m_target - entry_hud_resolution.m_offset,
                                         s_state, user, resolution);

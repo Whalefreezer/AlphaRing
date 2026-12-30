@@ -2,6 +2,7 @@
 
 struct CUserProfile;
 struct _XINPUT_GAMEPAD;
+struct _XINPUT_STATE;
 class CPatch;
 
 namespace MCC::Splitscreen {
@@ -17,6 +18,8 @@ namespace MCC::Splitscreen {
     // From the game's input poll (CGameManagerSplitscreen.cpp): true while controller `pad` still holds what it joined
     // with, when the game must see it released - until its buttons and triggers are all let go.
     bool JoinPressHeld(int pad, const _XINPUT_GAMEPAD& gamepad);
+    // Controller `pad` as a game should see it; false if it isn't there.
+    bool ReadForGame(int pad, _XINPUT_STATE* state);
     // From the Splitscreen window's Bind: true while controller `pad` still holds a press the Players window or hot join
     // acted on (a join, a leave, a species), which Bind doesn't also take - until it's let go.
     bool PressTaken(int pad, const _XINPUT_GAMEPAD& gamepad);
@@ -110,7 +113,8 @@ namespace MCC::Splitscreen {
 namespace MCC::Splitscreen {
     // The seats: who plays, with which controller (Join.cpp), for the Players screen and the drop-in prompt (mcc/guide).
     // Under AlphaRing::MenuSettings::Mutex(), which they change without saving.
-    int Seats();              // taken seats, the player count
+    int Seats();              // taken seats: the player count, those beyond the game's own four included (Extra.h)
+    int MaxSeats();           // ... and how many can be taken now
     int SeatOf(int pad);      // the seat `pad` plays in, or -1
     int SeatPad(int seat);    // its controller, or -1 (keyboard and mouse, or none)
     bool SeatsChange();       // seats can be taken now (not while a Halo CE or Halo 2 hot-join mission loads)

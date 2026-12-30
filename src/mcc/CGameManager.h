@@ -37,8 +37,14 @@
         static __int64 get_xuid(int index);
         static int get_index(__int64 xuid);
         static Profile_t* get_profile(int index);
+        static int get_pad(int index); // the controller of a player (mcc/splitscreen/Seats.h), kNoPad: none
         static CInputDevice* get_controller(int index);
         static void apply_profiles();
+        // While one lives, a game asking on this thread for any player's profile and buttons gets these.
+        struct Impersonate {
+            Impersonate(const CUserProfile& profile, const CGamepadMapping& mapping);
+            ~Impersonate();
+        };
         // Increments every time a map starts loading.
         static unsigned load_generation();
         // Local players in the game right now (see CGameManagerSplitscreen.cpp: Halo 4 starts with two; a hot-join

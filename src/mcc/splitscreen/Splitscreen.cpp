@@ -14,6 +14,7 @@
 #include "mcc/module/patch/SplitscreenConfigStore.h"
 #include "mcc/settings/MenuSettings.h"
 #include "LeftRight.h"
+#include "Seats.h"
 
 #include <atomic>
 #include <cstring>
@@ -205,6 +206,7 @@ namespace MCC::Splitscreen {
 #include "render/imgui/game/xbox/assets/colors.h"
 
 #include <algorithm>
+#include <array>
 #include <string>
 
 // Settings the Xbox menu (F4) also shows - player count, K/M, controller slot
@@ -222,9 +224,9 @@ namespace MCC::Splitscreen {
             p_engine->load_setting();
     }
 
-    // Detect which controller (0-3) has any button/trigger pressed, returns -1 if none
+    // Detect which controller has any button/trigger pressed, returns -1 if none
     static int DetectActiveController() {
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < kMaxPads; i++) {
             XINPUT_STATE state;
             if (AlphaRing::Input::GetXInputGetState(i, &state)) {
                 if (PressTaken(i, state.Gamepad)) continue; // the Players window or hot join acted on it (Join.cpp)
@@ -357,7 +359,8 @@ namespace MCC::Splitscreen {
     // ServiceTag and the armor pickers, which only offer that game's items.
     // Saved per game, and applied only while that game runs.
     static void ArmorGameContext(int index, CGameManager::Profile_t* p_profile, int game) {
-        static int selected[4][Settings::ArmorGameCount] = {{-1, -1, -1, -1}, {-1, -1, -1, -1}, {-1, -1, -1, -1}, {-1, -1, -1, -1}};
+        using Selected = std::array<std::array<int, Settings::ArmorGameCount>, kMaxSeats>;
+        static Selected selected = [] { Selected none; for (auto& games : none) games.fill(-1); return none; }();
         int& chosen = selected[index][game];
         auto& characters = Settings::Characters();
         auto& armor = Settings::Armor(index, game);
@@ -529,7 +532,6 @@ namespace MCC::Splitscreen {
         auto p_setting = AlphaRing::Global::MCC::Splitscreen();
         auto p_profile = CGameManager::get_profile(index);
         auto& ms = Settings::State();
-        const char* items[] = {"Controller 1", "Controller 2", "Controller 3", "Controller 4", "NONE"};
 
         if (p_profile == nullptr)
             return;
@@ -563,7 +565,18 @@ namespace MCC::Splitscreen {
         } else {
             // Show dropdown and bind button
             ImGui::PushItemWidth(200);
-            ImGui::Combo("Input", &p_profile->controller_index, items, IM_ARRAYSIZE(items));
+            const auto pad_name = [](int pad) { return pad == kNoPad ? std::string("NONE") : "Controller " + std::to_string(pad + 1); };
+            if (ImGui::BeginCombo("Input", pad_name(p_profile->controller_index).c_str())) {
+                for (int i = 0; i <= kMaxPads; ++i) {
+                    int pad = i < kMaxPads ? i : kNoPad;
+                    XINPUT_STATE state;
+                    if (pad >= XUSER_MAX_COUNT && pad != p_profile->controller_index &&
+                        !AlphaRing::Input::GetXInputGetState(pad, &state)) continue; // beyond XInput's: the ones there are
+                    if (ImGui::Selectable(pad_name(pad).c_str(), pad == p_profile->controller_index))
+                        p_profile->controller_index = pad;
+                }
+                ImGui::EndCombo();
+            }
             ImGui::PopItemWidth();
             ImGui::SameLine();
             sprintf(buffer, "Bind##ctrl%d", index);
@@ -599,7 +612,7 @@ namespace MCC::Splitscreen {
                 ImGui::SetTooltip("Changing a button below changes this profile for every player using it");
 
             // binds listen to this player's own controller
-            int controller = (p_profile->controller_index >= 0 && p_profile->controller_index < 4) ? p_profile->controller_index : 0;
+            int controller = (p_profile->controller_index >= 0) ? p_profile->controller_index : 0;
             char owner[16];
             snprintf(owner, sizeof(owner), "player%d", index);
             ProfileButtonsContext(owner, ms.controllerProfile[index], controller);
@@ -702,7 +715,7 @@ namespace MCC::Splitscreen {
         ImGui::SetCursorPosX(ImGui::GetCursorPosX() + (button_size - text_width) * 0.5f);
         ImGui::TextUnformatted(count_text);
         ImGui::SameLine(0.0f, ImGui::GetStyle().ItemSpacing.x + (button_size - text_width) * 0.5f);
-        ImGui::BeginDisabled(held || player_count >= 4);
+        ImGui::BeginDisabled(held || player_count >= MaxSeats());
         if (ImGui::Button("+", ImVec2(button_size, button_size)))
             ++player_count;
         ImGui::EndDisabled();
@@ -715,7 +728,7 @@ namespace MCC::Splitscreen {
         }
 
         if (ImGui::BeginTabBar("Players")) {
-            for (int i = 0; i < p_setting->player_count; ++i) {
+            for (int i = 0; i < ms.playerCount; ++i) {
                 sprintf(buffer, "Player %d", i + 1);
                 if (ImGui::BeginTabItem(buffer)) {
                     ProfileContext(i);

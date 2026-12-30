@@ -8,6 +8,7 @@
 // written with the rest when a menu saves (the overlay closing, for one). A game start applies the state, joins
 // included. On a running map the controllers are the ones the players have then (State).
 #include "Splitscreen.h"
+#include "Extra.h"
 #include "Views.h"
 
 #include "common.h"
@@ -29,8 +30,8 @@
 
 namespace MCC::Splitscreen {
     static constexpr int kSlots = kMaxSeats;
-    static constexpr ImU32 kColors[kSlots] = {IM_COL32(85, 164, 242, 255), IM_COL32(242, 85, 85, 255),
-                                              IM_COL32(85, 242, 85, 255), IM_COL32(242, 216, 85, 255)}; // the cards
+    static constexpr ImU32 kColors[] = {IM_COL32(85, 164, 242, 255), IM_COL32(242, 85, 85, 255),
+                                        IM_COL32(85, 242, 85, 255), IM_COL32(242, 216, 85, 255)}; // the cards, in turn
 
     // ---- the lineup: how many play, with which controllers, and player 1 on keyboard and mouse or not
 
@@ -69,7 +70,8 @@ namespace MCC::Splitscreen {
         for (int i = 0; i < kSlots; ++i) CGameManager::get_profile(i)->controller_index = state.controllerIndex[i];
         setting->b_player0_use_km = state.useKM;
         if (state.playerCount > 1) setting->b_override = true;
-        PublishPlayerCount(state.playerCount); // last: a new player's controller before the count makes them one
+        PublishPlayerCount(std::min(state.playerCount, kGameSeats)); // last: a new player's controller before the count makes them one
+        Extra::Publish(); // the rest
     }
 
     // The player `pad` plays as, or -1 (player 1 on keyboard and mouse has no pad).
@@ -82,7 +84,7 @@ namespace MCC::Splitscreen {
 
     // A pad that just joined gives the game nothing until what it joined with is let go: the A would jump, and anything
     // else held would act at once (JoinPressHeld, from the game's input poll).
-    static std::atomic<bool> s_join_held[kSlots] = {};
+    static std::atomic<bool> s_join_held[kMaxPads] = {};
 
     static bool Held(const XINPUT_GAMEPAD& gamepad) {
         return gamepad.wButtons || gamepad.bLeftTrigger > XINPUT_GAMEPAD_TRIGGER_THRESHOLD ||
@@ -90,18 +92,37 @@ namespace MCC::Splitscreen {
     }
 
     bool JoinPressHeld(int pad, const XINPUT_GAMEPAD& gamepad) {
-        if (pad < 0 || pad >= kSlots || !s_join_held[pad]) return false;
+        if (pad < 0 || pad >= kMaxPads || !s_join_held[pad]) return false;
         if (Held(gamepad)) return true;
         s_join_held[pad] = false;
         return false;
     }
 
+    // The one way a game gets a player's controller: MCC's objects for the first four (CGameManager::get_key_state), and
+    // Extra::Read for the rest. The game sees it released until what a player who just joined pressed is let go, and
+    // while a menu has it; after a menu closes, what was held then is taken out until released.
+    bool ReadForGame(int pad, XINPUT_STATE* state) {
+        auto global = AlphaRing::Global::Global();
+        if (pad < 0 || !AlphaRing::Input::GetXInputGetState(pad, state)) {
+            *state = {};
+            return false;
+        }
+        auto& gamepad = state->Gamepad;
+        AlphaRing::Input::HoldBackCombo(pad, gamepad);
+        bool taken = JoinPressHeld(pad, gamepad);
+        taken = AlphaRing::Input::PadTakenByMenu(pad, gamepad) || taken;
+        if (taken || AlphaRing::Input::XboxMenuOpen() ||
+            (global->show_imgui && (global->pause_game_on_menu_shown || global->disable_input_on_menu_shown)))
+            gamepad = {};
+        return true;
+    }
+
     // A press hot join or the window acted on (a join, a leave, a species), which the Splitscreen window's Bind doesn't
     // also take until it's let go (PressTaken): Bind can take a press in the same frame, after them (BindPending).
-    static bool s_taken[kSlots] = {};
+    static bool s_taken[kMaxPads] = {};
 
     bool PressTaken(int pad, const XINPUT_GAMEPAD& gamepad) {
-        if (pad < 0 || pad >= kSlots || !s_taken[pad]) return false;
+        if (pad < 0 || pad >= kMaxPads || !s_taken[pad]) return false;
         if (Held(gamepad)) return true;
         s_taken[pad] = false;
         return false;
@@ -111,7 +132,7 @@ namespace MCC::Splitscreen {
     // while the overlay is shown, by default): a press acted on, a join's included, is let go once its controller holds
     // nothing.
     static void LetGoTaken() {
-        for (int pad = 0; pad < kSlots; ++pad) {
+        for (int pad = 0; pad < kMaxPads; ++pad) {
             XINPUT_STATE state{};
             if ((s_taken[pad] || s_join_held[pad]) &&
                 (!AlphaRing::Input::GetXInputGetState(pad, &state) || !Held(state.Gamepad))) {
@@ -126,7 +147,7 @@ namespace MCC::Splitscreen {
     static int Join(int pad) {
         auto& state = State();
         int slot = state.playerCount;
-        if (slot >= kSlots || SlotOf(pad) >= 0) return -1;
+        if (slot >= MaxSeats() || SlotOf(pad) >= 0) return -1;
         s_join_held[pad] = true;
         s_taken[pad] = true;
         state.controllerIndex[slot] = pad;
@@ -164,14 +185,14 @@ namespace MCC::Splitscreen {
     // connected, and the buttons newly down on each. Buttons already held when reading starts aren't presses.
 
     static unsigned s_frame = 0, s_read_frame = ~0u; // frames counted by HotJoinPoll; not read yet
-    static WORD s_buttons[kSlots] = {}, s_pressed[kSlots] = {};
-    static bool s_connected[kSlots] = {};
+    static WORD s_buttons[kMaxPads] = {}, s_pressed[kMaxPads] = {};
+    static bool s_connected[kMaxPads] = {};
 
     static void ReadPads() {
         if (s_read_frame == s_frame) return;
         bool continuing = s_read_frame + 1 == s_frame;
         s_read_frame = s_frame;
-        for (int pad = 0; pad < kSlots; ++pad) {
+        for (int pad = 0; pad < kMaxPads; ++pad) {
             XINPUT_STATE state{};
             s_connected[pad] = AlphaRing::Input::GetXInputGetState(pad, &state);
             s_pressed[pad] = continuing ? state.Gamepad.wButtons & ~s_buttons[pad] : 0;
@@ -190,7 +211,8 @@ namespace MCC::Splitscreen {
     // ---- species: each player's Spartan or Elite (CUserProfile::UseEliteModel), which Halo 2, Halo 3 and Reach read
     // as a game loads. -1: the profile's own (player 1's, which AlphaRing copies to every player's profile).
 
-    static std::atomic<int> s_species[kSlots] = {-1, -1, -1, -1};
+    static std::atomic<int> s_species[kSlots]; // set to -1 below
+    static const bool s_species_unset = [] { for (auto& species : s_species) species = -1; return true; }();
 
     static void RotateSpecies(int slot, int count) {
         int leaver = s_species[slot];
@@ -245,6 +267,10 @@ namespace MCC::Splitscreen {
         return seat < 0 || seat >= state.playerCount || (seat == 0 && state.useKM) ? -1 : state.controllerIndex[seat];
     }
 
+    // In a game the seats beyond its own are there to take only where a module has them (Extra.h); at the menus always,
+    // as the next game may.
+    int MaxSeats() { return !MCC::IsInGame() || Extra::Hosted() ? kMaxSeats : kGameSeats; }
+
     bool SeatsChange() { return !HotJoinHeld() || HotJoinActive(); }
 
     int TakeSeat(int pad) {
@@ -269,6 +295,9 @@ namespace MCC::Splitscreen {
         auto& state = State();
         if (seat < 0 || seat >= state.playerCount || state.playerCount <= 1) return LeaveRule::OnlyPlayer;
         if (!MCC::IsInGame()) return LeaveRule::Free;
+        // A seat beyond the game's own goes without the game noticing. So does any other while those are taken: everyone
+        // after it moves up, and it's the last one the game loses.
+        if (Extra::Hosted() && state.playerCount > kGameSeats) return LeaveRule::Free;
         if (HotJoinLeaves()) return seat == state.playerCount - 1 ? LeaveRule::Free : LeaveRule::LastOnly;
         return HotJoinHeld() ? LeaveRule::AtMenus : LeaveRule::MayEndMatch;
     }
@@ -297,7 +326,7 @@ namespace MCC::Splitscreen {
 
     static void PollPads(bool changes) {
         ReadPads();
-        for (int pad = 0; pad < kSlots; ++pad) {
+        for (int pad = 0; pad < kMaxPads; ++pad) {
             WORD pressed = s_pressed[pad];
             int slot = SlotOf(pad);
             if (changes && (pressed & XINPUT_GAMEPAD_A)) {
@@ -320,7 +349,7 @@ namespace MCC::Splitscreen {
         ImVec2 size(unit * 13.0f, unit * 8.0f);
         ImVec2 at = ImGui::GetCursorScreenPos();
         auto draw = ImGui::GetWindowDrawList();
-        ImU32 color = kColors[slot];
+        ImU32 color = kColors[slot % std::size(kColors)];
         draw->AddRectFilled(at, ImVec2(at.x + size.x, at.y + size.y),
                             joined ? (color & 0x60FFFFFF) : IM_COL32(40, 40, 40, 160), unit * 0.5f);
         draw->AddRect(at, ImVec2(at.x + size.x, at.y + size.y), joined ? color : IM_COL32(90, 90, 90, 255),
@@ -335,7 +364,7 @@ namespace MCC::Splitscreen {
             status = changes ? "Press A to join" : "Free";
         } else if (slot == 0 && state.useKM) {
             status = "Keyboard & mouse";
-        } else if (int pad = state.controllerIndex[slot]; pad < 0 || pad >= kSlots) {
+        } else if (int pad = state.controllerIndex[slot]; pad < 0 || pad >= kMaxPads) {
             status = "No controller"; // the Splitscreen window's NONE
         } else {
             bool connected = s_connected[pad];
@@ -373,7 +402,7 @@ namespace MCC::Splitscreen {
                          ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_AlwaysAutoResize |
                              ImGuiWindowFlags_NoSavedSettings)) {
             for (int slot = 0; slot < kSlots; ++slot) {
-                if (slot) ImGui::SameLine();
+                if (slot % kGameSeats) ImGui::SameLine();
                 Card(slot, changes);
             }
             if (bind) ImGui::TextDisabled("Bind (Splitscreen window) is waiting for a controller");

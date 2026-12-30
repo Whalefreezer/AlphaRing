@@ -11,7 +11,7 @@
 #include "mcc/module/patch/PatchConfig.h"
 #include "mcc/hud/Hud.h"
 #include "mcc/splitscreen/Splitscreen.h"
-#include "mcc/splitscreen/Views.h"
+#include "mcc/splitscreen/Seats.h"
 #include "render/imgui/game/xbox/CXboxColorMapping.h"
 
 #include <Windows.h>
@@ -23,6 +23,11 @@
 #include <iterator>
 
 namespace AlphaRing::MenuSettings {
+    using MCC::Splitscreen::kGameSeats;
+    using MCC::Splitscreen::kMaxPads;
+    using MCC::Splitscreen::kMaxSeats;
+    using MCC::Splitscreen::kNoPad;
+
     static const std::string& FilePath() {
         static std::string path = AlphaRing::Filesystem::ModuleFile("alpha_ring_menu.bin");
         return path;
@@ -40,10 +45,12 @@ namespace AlphaRing::MenuSettings {
     // After everything above, this fork's own settings, told apart by their own magic: AlphaRing builds without them
     // stop reading before it, so either can open the other's file. "ARSP"; append fields only, and raise the version.
     static constexpr uint32_t k_extraMagic = 0x50535241;
-    static constexpr uint32_t k_extraVersion = 1; // hot join, then each player's species and HUD
+    // 1: hot join, then each of the first four players' species and HUD; 2 added the seats beyond the first four, which
+    // every block before this one has no room for, and the controllers beyond XInput's four
+    static constexpr uint32_t k_extraVersion = 2;
 
-    // The file's per-player arrays hold this many; more seats need a new layout.
-    static_assert(MCC::Splitscreen::kMaxSeats == 4 && MCC::Hud::kPlayers == 4);
+    // In the file, "no controller" for one of the first four players: other builds know controllers 0 to 3 only.
+    static constexpr int k_fileNoPad = 4;
 
     // Caps on counts read from the file, so a corrupt one can't ask for a huge allocation.
     static constexpr uint32_t k_maxEntries = 1024;
@@ -190,8 +197,8 @@ namespace AlphaRing::MenuSettings {
     static MenuState s_state;
     static std::vector<ControllerProfile> s_profiles;
     static std::vector<Character> s_characters;
-    static std::vector<int> s_armor[4][ArmorGameCount]; // in Character::values layout; empty = none
-    static std::string s_playerNames[4]; // UTF-8; empty = the default "Player N"
+    static std::vector<int> s_armor[kMaxSeats][ArmorGameCount]; // in Character::values layout; empty = none
+    static std::string s_playerNames[kMaxSeats]; // UTF-8; empty = the default "Player N"
 
     static MenuState DefaultState() {
         MenuState ms{};
@@ -199,12 +206,14 @@ namespace AlphaRing::MenuSettings {
         ms.useKM = false;
         ms.usePlayer0Profile = false;
         ms.useBlackBars = true;
-        for (int i = 0; i < 4; ++i) {
+        for (int i = 0; i < kMaxSeats; ++i) {
             ms.controllerIndex[i] = i;
             ms.controllerProfile[i] = 0;
             ms.sensitivity[i] = 3;
             ms.invert[i] = false;
             ms.teamIndex[i] = i % 2;
+            // the first four have always started out alike; the others can be told apart
+            ms.playerColors[i].colors[0] = i < kGameSeats ? 0 : i;
         }
         return ms;
     }
@@ -249,16 +258,28 @@ namespace AlphaRing::MenuSettings {
         return true;
     }
 
+    // Of an array with a value for each seat, the ones for the seats the file's first blocks know.
+    template <typename T> static void WriteFirst(std::ostream& os, const T (&values)[kMaxSeats]) {
+        os.write(reinterpret_cast<const char*>(values), sizeof(T) * kGameSeats);
+    }
+
+    template <typename T> static bool ReadFirst(std::istream& is, T (&values)[kMaxSeats]) {
+        return (bool)is.read(reinterpret_cast<char*>(values), sizeof(T) * kGameSeats);
+    }
+
     // The layout the Xbox menu has always written, kept as the file's first block.
     static void WriteMenuState(std::ostream& os, const MenuState& ms) {
-        Write(os, ms.playerCount);
+        int pads[kMaxSeats];
+        for (int i = 0; i < kMaxSeats; ++i)
+            pads[i] = ms.controllerIndex[i] >= 0 && ms.controllerIndex[i] < k_fileNoPad ? ms.controllerIndex[i] : k_fileNoPad;
+        Write(os, (std::min)(ms.playerCount, kGameSeats));
         Write(os, (uint8_t)(ms.useKM ? 1 : 0));
-        Write(os, ms.controllerIndex);
-        Write(os, ms.controllerProfile);
-        Write(os, ms.sensitivity);
-        for (bool invert : ms.invert) Write(os, (uint8_t)(invert ? 1 : 0));
-        Write(os, ms.teamIndex);
-        Write(os, ms.playerColors);
+        WriteFirst(os, pads);
+        WriteFirst(os, ms.controllerProfile);
+        WriteFirst(os, ms.sensitivity);
+        for (int i = 0; i < kGameSeats; ++i) Write(os, (uint8_t)(ms.invert[i] ? 1 : 0));
+        WriteFirst(os, ms.teamIndex);
+        WriteFirst(os, ms.playerColors);
         Write(os, (uint8_t)(ms.usePlayer0Profile ? 1 : 0));
         Write(os, (uint8_t)(ms.useBlackBars ? 1 : 0));
     }
@@ -278,26 +299,50 @@ namespace AlphaRing::MenuSettings {
         return !saved;
     }
 
+    static void WriteSpeciesAndHud(std::ostream& os, int player) {
+        Write(os, (int8_t)MCC::Splitscreen::Species(player));
+        auto hud = MCC::Hud::Settings(player);
+        Write(os, hud.scale);
+        Write(os, (int32_t)hud.area);
+        Write(os, (uint8_t)hud.recolor);
+        Write(os, hud.hue);
+        Write(os, hud.strength);
+        Write(os, (uint32_t)MCC::Hud::kElementCount);
+        for (auto& element : hud.elements) {
+            Write(os, element.x);
+            Write(os, element.y);
+            Write(os, element.scale);
+            Write(os, (uint8_t)element.hidden);
+        }
+    }
+
+    static void WriteArmor(std::ostream& os, const std::vector<int>& armor) {
+        Write(os, (uint32_t)armor.size());
+        for (int value : armor) Write(os, (int32_t)value);
+    }
+
     static void WriteExtra(std::ostream& os) {
         Write(os, k_extraMagic);
         Write(os, k_extraVersion);
         Write(os, (uint8_t)MCC::Splitscreen::HotJoinChosen());
-        Write(os, (uint32_t)MCC::Hud::kPlayers);
-        for (int i = 0; i < MCC::Hud::kPlayers; ++i) {
-            Write(os, (int8_t)MCC::Splitscreen::Species(i));
-            auto hud = MCC::Hud::Settings(i);
-            Write(os, hud.scale);
-            Write(os, (int32_t)hud.area);
-            Write(os, (uint8_t)hud.recolor);
-            Write(os, hud.hue);
-            Write(os, hud.strength);
-            Write(os, (uint32_t)MCC::Hud::kElementCount);
-            for (auto& element : hud.elements) {
-                Write(os, element.x);
-                Write(os, element.y);
-                Write(os, element.scale);
-                Write(os, (uint8_t)element.hidden);
-            }
+        Write(os, (uint32_t)kGameSeats);
+        for (int i = 0; i < kGameSeats; ++i) WriteSpeciesAndHud(os, i);
+
+        // The seats beyond them, and the first ones' controllers as they are. Not that they were taken: the next launch
+        // starts with four at most, and the others join again.
+        Write(os, (uint32_t)kMaxSeats);
+        Write(os, (uint32_t)ArmorGameCount);
+        for (int i = 0; i < kMaxSeats; ++i) {
+            Write(os, (int32_t)s_state.controllerIndex[i]);
+            if (i < kGameSeats) continue;
+            Write(os, (int32_t)s_state.controllerProfile[i]);
+            Write(os, (int32_t)s_state.sensitivity[i]);
+            Write(os, (uint8_t)s_state.invert[i]);
+            Write(os, (int32_t)s_state.teamIndex[i]);
+            Write(os, s_state.playerColors[i]);
+            for (auto& armor : s_armor[i]) WriteArmor(os, armor);
+            WriteString(os, s_playerNames[i]);
+            WriteSpeciesAndHud(os, i);
         }
     }
 
@@ -309,40 +354,80 @@ namespace AlphaRing::MenuSettings {
         return true;
     }
 
+    static bool ReadSpeciesAndHud(std::istream& is, int player) {
+        uint32_t elements;
+        int32_t area;
+        int8_t species;
+        uint8_t recolor, hidden;
+        MCC::Hud::PlayerHud hud;
+        if (!Read(is, species) || !ReadFloat(is, hud.scale, 0.1f, 5.0f) || !Read(is, area) || !Read(is, recolor) ||
+            !ReadFloat(is, hud.hue, 0.0f, 360.0f) || !ReadFloat(is, hud.strength, 0.0f, 1.0f) ||
+            !Read(is, elements) || elements > (uint32_t)MCC::Hud::kElementCount) return false;
+        hud.area = area >= 0 && area < MCC::Hud::kAreaCount ? area : 0;
+        hud.recolor = recolor != 0;
+        for (uint32_t e = 0; e < elements; ++e) {
+            auto& element = hud.elements[e];
+            if (!ReadFloat(is, element.x, -2.0f, 2.0f) || !ReadFloat(is, element.y, -2.0f, 2.0f) ||
+                !ReadFloat(is, element.scale, 0.0f, 10.0f) || !Read(is, hidden)) return false;
+            element.hidden = hidden != 0;
+        }
+        MCC::Splitscreen::RestoreSpecies(player, species);
+        MCC::Hud::SetSettings(player, hud);
+        return true;
+    }
+
+    // Unchecked file data, made safe to index with.
+    static void MakeSafe(MenuState& ms, int player) {
+        int& pad = ms.controllerIndex[player];
+        if (pad < 0 || pad >= kMaxPads) pad = kNoPad;
+        ms.teamIndex[player] = ms.teamIndex[player] ? 1 : 0;
+        for (int& color : ms.playerColors[player].colors)
+            color = std::clamp(color, 0, CXboxColorMapping::kColorCount - 1);
+    }
+
     static void ReadExtra(std::istream& is) {
-        uint32_t magic, version, players, elements;
+        uint32_t magic, version, players, games;
         uint8_t flag;
         if (!Read(is, magic) || magic != k_extraMagic || !Read(is, version) || !Read(is, flag)) return;
         MCC::Splitscreen::RestoreHotJoin(flag != 0);
-        if (!Read(is, players) || players > (uint32_t)MCC::Hud::kPlayers) return;
-        for (uint32_t i = 0; i < players; ++i) {
-            int8_t species;
-            int32_t area;
-            uint8_t recolor;
-            MCC::Hud::PlayerHud hud;
-            if (!Read(is, species) || !ReadFloat(is, hud.scale, 0.1f, 5.0f) || !Read(is, area) || !Read(is, recolor) ||
-                !ReadFloat(is, hud.hue, 0.0f, 360.0f) || !ReadFloat(is, hud.strength, 0.0f, 1.0f) ||
-                !Read(is, elements) || elements > (uint32_t)MCC::Hud::kElementCount) return;
-            hud.area = area >= 0 && area < MCC::Hud::kAreaCount ? area : 0;
-            hud.recolor = recolor != 0;
-            for (uint32_t e = 0; e < elements; ++e) {
-                auto& element = hud.elements[e];
-                if (!ReadFloat(is, element.x, -2.0f, 2.0f) || !ReadFloat(is, element.y, -2.0f, 2.0f) ||
-                    !ReadFloat(is, element.scale, 0.0f, 10.0f) || !Read(is, flag)) return;
-                element.hidden = flag != 0;
+        if (!Read(is, players) || players > (uint32_t)kGameSeats) return;
+        for (uint32_t i = 0; i < players; ++i)
+            if (!ReadSpeciesAndHud(is, (int)i)) return;
+
+        if (version < 2 || !Read(is, players) || players > (uint32_t)kMaxSeats || !Read(is, games) ||
+            games > 64) return;
+        for (int i = 0; i < (int)players; ++i) {
+            int32_t pad;
+            if (!Read(is, pad)) return;
+            s_state.controllerIndex[i] = pad;
+            if (i >= kGameSeats) {
+                int32_t profile, sensitivity, team;
+                PlayerColor colors;
+                if (!Read(is, profile) || !Read(is, sensitivity) || !Read(is, flag) || !Read(is, team) || !Read(is, colors)) return;
+                s_state.controllerProfile[i] = profile;
+                s_state.sensitivity[i] = sensitivity;
+                s_state.invert[i] = flag != 0;
+                s_state.teamIndex[i] = team;
+                s_state.playerColors[i] = colors;
+                MakeSafe(s_state, i);
+                for (uint32_t g = 0; g < games; ++g) {
+                    std::vector<int> armor;
+                    if (!ReadValues(is, armor)) return;
+                    if (g < (uint32_t)ArmorGameCount) s_armor[i][g] = std::move(armor);
+                }
+                if (!ReadString(is, s_playerNames[i]) || !ReadSpeciesAndHud(is, i)) return;
             }
-            MCC::Splitscreen::RestoreSpecies((int)i, species);
-            MCC::Hud::SetSettings((int)i, hud);
+            MakeSafe(s_state, i);
         }
     }
 
     // `version` 0 is a file from before the menus were united.
     static bool ReadMenuState(std::istream& is, MenuState& ms, uint32_t version) {
         uint8_t useKM = 0;
-        uint8_t invert[4] = {};
-        bool ok = Read(is, ms.playerCount) && Read(is, useKM) && Read(is, ms.controllerIndex) &&
-                  Read(is, ms.controllerProfile) && Read(is, ms.sensitivity) && Read(is, invert) &&
-                  Read(is, ms.teamIndex) && Read(is, ms.playerColors);
+        uint8_t invert[kMaxSeats] = {};
+        bool ok = Read(is, ms.playerCount) && Read(is, useKM) && ReadFirst(is, ms.controllerIndex) &&
+                  ReadFirst(is, ms.controllerProfile) && ReadFirst(is, ms.sensitivity) && ReadFirst(is, invert) &&
+                  ReadFirst(is, ms.teamIndex) && ReadFirst(is, ms.playerColors);
         uint8_t usePlayer0Profile = 0;
         if (ok && version >= 3)
             ok = Read(is, usePlayer0Profile);
@@ -351,16 +436,13 @@ namespace AlphaRing::MenuSettings {
         if (ok && version >= 9)
             ok = Read(is, useBlackBars);
         ms.useBlackBars = version >= 9 ? useBlackBars != 0 : BlackBarsFromPatchConfig();
-        // Unchecked file data: the count indexes the four player profiles and
-        // per-player settings, so keep it to 1-4 even for a corrupt file.
-        ms.playerCount = std::clamp(ms.playerCount, 1, 4);
+        // The count indexes the player profiles and per-player settings: kept in range even for a corrupt file.
+        ms.playerCount = std::clamp(ms.playerCount, 1, kGameSeats);
         ms.useKM = useKM != 0;
-        for (int i = 0; i < 4; ++i) {
+        for (int i = 0; i < kGameSeats; ++i) {
             ms.invert[i] = invert[i] != 0;
-            ms.controllerIndex[i] = std::clamp(ms.controllerIndex[i], 0, 4); // 4 = no controller
-            ms.teamIndex[i] = ms.teamIndex[i] ? 1 : 0;
-            for (int& color : ms.playerColors[i].colors)
-                color = std::clamp(color, 0, CXboxColorMapping::kColorCount - 1);
+            if (ms.controllerIndex[i] >= k_fileNoPad) ms.controllerIndex[i] = kNoPad;
+            MakeSafe(ms, i);
         }
         return ok;
     }
@@ -443,7 +525,7 @@ namespace AlphaRing::MenuSettings {
                     charactersRead = i == count;
                 }
                 bool armorRead = false;
-                if (version >= 8 && charactersRead && Read(ifs, count) && count <= 4) {
+                if (version >= 8 && charactersRead && Read(ifs, count) && count <= (uint32_t)kGameSeats) {
                     uint32_t games = 0;
                     bool ok = Read(ifs, games) && games <= 64;
                     for (uint32_t p = 0; p < count && ok; ++p)
@@ -453,7 +535,7 @@ namespace AlphaRing::MenuSettings {
                             if (ok && g < (uint32_t)ArmorGameCount) s_armor[p][g] = std::move(armor);
                         }
                     armorRead = ok;
-                } else if (version >= 4 && charactersRead && Read(ifs, count) && count <= 4) {
+                } else if (version >= 4 && charactersRead && Read(ifs, count) && count <= (uint32_t)kGameSeats) {
                     // one armor set per player for every game: split it by the game each item is from
                     uint32_t p = 0;
                     for (; p < count; ++p) {
@@ -465,7 +547,7 @@ namespace AlphaRing::MenuSettings {
                     }
                     armorRead = p == count;
                 }
-                if (version >= 6 && armorRead && Read(ifs, count) && count <= 4) {
+                if (version >= 6 && armorRead && Read(ifs, count) && count <= (uint32_t)kGameSeats) {
                     uint32_t p = 0;
                     while (p < count && ReadString(ifs, s_playerNames[p])) ++p;
                     if (p == count) ReadExtra(ifs);
@@ -499,7 +581,7 @@ namespace AlphaRing::MenuSettings {
     }
 
     static void ApplyPlayerNames() {
-        for (int i = 0; i < 4; ++i) {
+        for (int i = 0; i < kMaxSeats; ++i) {
             auto profile = CGameManager::get_profile(i);
             if (!profile || s_playerNames[i].empty()) continue;
             FromUtf8(s_playerNames[i], profile->name, (int)std::size(profile->name));
@@ -525,7 +607,7 @@ namespace AlphaRing::MenuSettings {
         // here - teams and colors need the game engine, which doesn't exist yet,
         // and wait for game_setup.
         ApplySplitscreen(true);
-        for (int i = 0; i < 4; ++i) {
+        for (int i = 0; i < kMaxSeats; ++i) {
             ApplyPlayerControls(i);
             ApplyPlayerMapping(i);
         }
@@ -587,18 +669,14 @@ namespace AlphaRing::MenuSettings {
                 Write(ofs, (int8_t)character.game);
             }
 
-            Write(ofs, (uint32_t)std::size(s_armor));
+            Write(ofs, (uint32_t)kGameSeats);
             Write(ofs, (uint32_t)ArmorGameCount);
-            for (auto& player : s_armor)
-                for (auto& armor : player) {
-                    Write(ofs, (uint32_t)armor.size());
-                    for (int value : armor)
-                        Write(ofs, (int32_t)value);
-                }
+            for (int i = 0; i < kGameSeats; ++i)
+                for (auto& armor : s_armor[i]) WriteArmor(ofs, armor);
 
-            Write(ofs, (uint32_t)std::size(s_playerNames));
-            for (auto& name : s_playerNames)
-                WriteString(ofs, name);
+            Write(ofs, (uint32_t)kGameSeats);
+            for (int i = 0; i < kGameSeats; ++i)
+                WriteString(ofs, s_playerNames[i]);
 
             WriteExtra(ofs);
 
@@ -654,6 +732,7 @@ namespace AlphaRing::MenuSettings {
 
     void ApplyPlayerTeam(int player) {
         std::lock_guard lock(s_mutex);
+        if (player >= kGameSeats) return; // the game doesn't know them: their module takes it from the settings (Extra.h)
         if (player >= State().playerCount) {
             MATCH_LOG("change_team player={} skipped: not in the match (player_count={})", player, State().playerCount);
             return;
@@ -689,7 +768,7 @@ namespace AlphaRing::MenuSettings {
         // hot join brings players in through AlphaRing's split screen, a lone player 1 as the first of several
         // - unless they've no controller, when only MCC's own input has their keyboard and mouse
         bool controller = ms.useKM;
-        for (int pad = 0; pad < MCC::Splitscreen::kMaxPads && !controller; ++pad) {
+        for (int pad = 0; pad < kMaxPads && !controller; ++pad) {
             XINPUT_STATE state;
             controller = AlphaRing::Input::GetXInputGetState(pad, &state);
         }
@@ -697,7 +776,7 @@ namespace AlphaRing::MenuSettings {
             p_setting->b_override = ms.playerCount > 1 || (MCC::Splitscreen::HotJoinChosen() && controller);
         else if (ms.playerCount > 1)
             p_setting->b_override = true;
-        p_setting->player_count = ms.playerCount;
+        p_setting->player_count = (std::min)(ms.playerCount, kGameSeats);
         p_setting->b_player0_use_km = ms.useKM;
         p_setting->b_use_player0_profile = ms.usePlayer0Profile;
         MCC::Splitscreen::ApplyBlackBars();
@@ -713,13 +792,13 @@ namespace AlphaRing::MenuSettings {
 
     void ApplyAll(bool atGameStart, const int* previousTeams) {
         std::lock_guard lock(s_mutex);
-        for (int i = 0; i < 4; ++i) {
+        for (int i = 0; i < kMaxSeats; ++i) {
             ApplyPlayerControls(i);
             ApplyPlayerMapping(i);
         }
         ApplySplitscreen(atGameStart);
         bool picked_only = TeamChangeLeavesMatch();
-        for (int i = 0; i < 4; ++i) {
+        for (int i = 0; i < kMaxSeats; ++i) {
             if (!picked_only || (previousTeams && previousTeams[i] != State().teamIndex[i]))
                 ApplyPlayerTeam(i);
             else
@@ -733,7 +812,7 @@ namespace AlphaRing::MenuSettings {
     void RotatePlayers(int first, int count, bool teams) {
         std::lock_guard lock(s_mutex);
         auto& ms = State();
-        if (first < 0 || count > MCC::Splitscreen::kMaxSeats || first >= count) return;
+        if (first < 0 || count > kMaxSeats || first >= count) return;
         const auto rotate = [&](auto& values) {
             std::rotate(std::begin(values) + first, std::begin(values) + first + 1, std::begin(values) + count);
         };
@@ -775,7 +854,7 @@ namespace AlphaRing::MenuSettings {
         if (index < 0 || index >= (int)profiles.size() || profiles.size() <= 1)
             return;
         profiles.erase(profiles.begin() + index);
-        for (int i = 0; i < 4; ++i) {
+        for (int i = 0; i < kMaxSeats; ++i) {
             int& selected = State().controllerProfile[i];
             if (selected == index) {
                 selected = 0;
@@ -797,7 +876,7 @@ namespace AlphaRing::MenuSettings {
 
     void ReapplyProfile(int index) {
         std::lock_guard lock(s_mutex);
-        for (int i = 0; i < 4; ++i)
+        for (int i = 0; i < kMaxSeats; ++i)
             if (State().controllerProfile[i] == index)
                 ApplyPlayerMapping(i);
     }
@@ -807,7 +886,7 @@ namespace AlphaRing::MenuSettings {
     void SaveAll() {
         std::lock_guard lock(s_mutex);
         EnsureLoaded();
-        for (int i = 0; i < 4; ++i) {
+        for (int i = 0; i < kMaxSeats; ++i) {
             auto profile = CGameManager::get_profile(i);
             if (!profile) continue;
             std::string name = ToUtf8(profile->name);
@@ -846,7 +925,7 @@ namespace AlphaRing::MenuSettings {
     std::vector<int>& Armor(int player, int game) {
         std::lock_guard lock(s_mutex);
         EnsureLoaded();
-        auto& armor = s_armor[std::clamp(player, 0, 3)][std::clamp(game, 0, ArmorGameCount - 1)];
+        auto& armor = s_armor[std::clamp(player, 0, kMaxSeats - 1)][std::clamp(game, 0, ArmorGameCount - 1)];
         if ((int)armor.size() < k_armorValueCount) {
             auto full = EmptyArmor();
             std::copy(armor.begin(), armor.end(), full.begin());
@@ -866,7 +945,7 @@ namespace AlphaRing::MenuSettings {
     bool HasArmor(int player, int game) {
         std::lock_guard lock(s_mutex);
         EnsureLoaded();
-        return player >= 0 && player < 4 && game >= 0 && game < ArmorGameCount && HasValues(s_armor[player][game]);
+        return player >= 0 && player < kMaxSeats && game >= 0 && game < ArmorGameCount && HasValues(s_armor[player][game]);
     }
 
     bool HasArmor(int player) {
@@ -876,7 +955,7 @@ namespace AlphaRing::MenuSettings {
     void ClearArmor(int player, int game) {
         std::lock_guard lock(s_mutex);
         EnsureLoaded();
-        if (player >= 0 && player < 4 && game >= 0 && game < ArmorGameCount)
+        if (player >= 0 && player < kMaxSeats && game >= 0 && game < ArmorGameCount)
             s_armor[player][game].clear();
     }
 
@@ -884,7 +963,7 @@ namespace AlphaRing::MenuSettings {
         std::lock_guard lock(s_mutex);
         EnsureLoaded();
         int game = CurrentArmorGame();
-        if (player < 0 || player >= 4 || game < 0)
+        if (player < 0 || player >= kMaxSeats || game < 0)
             return;
         const auto& values = s_armor[player][game];
         for (int v = 1; v < (int)values.size() && v < k_serviceTagValue; ++v) {
@@ -916,7 +995,7 @@ namespace AlphaRing::MenuSettings {
     void LoadCharacter(int index, int player, wchar_t* playerName, int playerNameSize) {
         std::lock_guard lock(s_mutex);
         auto& characters = Characters();
-        if (index < 0 || index >= (int)characters.size() || player < 0 || player >= 4)
+        if (index < 0 || index >= (int)characters.size() || player < 0 || player >= kMaxSeats)
             return;
         const auto& character = characters[index];
         auto& armor = Armor(player, character.game);

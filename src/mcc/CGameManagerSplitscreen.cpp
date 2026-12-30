@@ -1,4 +1,3 @@
-#include "lab/Lab.h"
 #include "CGameManager.h"
 
 #include "common.h"
@@ -18,7 +17,6 @@ using AlphaRing::MatchLog::FirstThisMatch;
 #include <atomic>
 
 void CGameManager::set_vibration(CGameManager *self, DWORD dwUserIndex, XINPUT_VIBRATION *pVibration) {
-    CInputDevice* p_device;
     auto p_setting = AlphaRing::Global::MCC::Splitscreen();
 
     if (!p_setting->b_override) {
@@ -29,10 +27,8 @@ void CGameManager::set_vibration(CGameManager *self, DWORD dwUserIndex, XINPUT_V
     if (dwUserIndex >= p_setting->player_count)
         return;
 
-    if (pVibration == nullptr || (p_device = get_controller(dwUserIndex)) == nullptr)
-        return;
-
-    AlphaRing::Input::SetState(p_device->input_user, pVibration);
+    if (int pad = get_pad(dwUserIndex); pVibration != nullptr && pad != MCC::Splitscreen::kNoPad)
+        AlphaRing::Input::SetState(pad, pVibration);
 }
 
 // Halo 4 campaigns fail when a mission *starts* with players 3-4 (every view stays black),
@@ -149,7 +145,7 @@ bool CGameManager::get_xbox_user_id(CGameManager *self, __int64 *pId, wchar_t *p
 static bool PlayerOneSpawnMenuHasPad() {
     auto profile = CGameManager::get_profile(0);
     XINPUT_STATE state;
-    if (!profile || profile->controller_index < 0 || profile->controller_index >= 4 ||
+    if (!profile || profile->controller_index < 0 || profile->controller_index >= MCC::Splitscreen::kMaxPads ||
         !AlphaRing::Input::GetXInputGetState(profile->controller_index, &state))
         return false;
     XINPUT_GAMEPAD pad = state.Gamepad;
@@ -210,16 +206,6 @@ bool CGameManager::get_key_state(CGameManager *self, DWORD index, input_data_t *
         device_manager->qpc = qpc;
     } else {
         p_device = get_controller(index);
-#ifdef ALPHARING_LAB
-        // A seat lent to someone else's controller (lab/Lab.cpp): MCC makes a device only for a controller it found
-        // itself, and doesn't look for new ones during a game.
-        if (auto profile = get_profile(index); !p_device && profile && device_manager &&
-            Lab::Lent(profile->controller_index)) {
-            device_manager->table->add_new_device(device_manager, profile->controller_index);
-            p_device = get_controller(index);
-            MATCH_LOG("input player={} device made for a lent seat: {}", index, p_device != nullptr);
-        }
-#endif
         if (p_device == nullptr) {
             if (log_device)
                 MATCH_LOG("input player={} has no controller (controller_index={})", index,
@@ -227,27 +213,19 @@ bool CGameManager::get_key_state(CGameManager *self, DWORD index, input_data_t *
             return true;
         }
 
-        bool connected = AlphaRing::Input::GetXInputGetState(p_device->input_user, &p_device->state);
+        int pad = get_pad(index); // not always the device's own (get_controller)
+        bool connected = MCC::Splitscreen::ReadForGame(pad, &p_device->state);
         if (log_device)
-            MATCH_LOG("input player={} reads controller_index={} input_user={} connected={}", index,
-                      get_profile(index)->controller_index, p_device->input_user, connected);
+            MATCH_LOG("input player={} reads controller_index={} device={} connected={}", index, pad,
+                      p_device->input_user, connected);
 
         // first button press per player per match: shows a pad's input reaches that player
-        static std::atomic<long> s_press_seen[8];
-        if (index < 8 && p_device->state.Gamepad.wButtons != 0 && FirstThisMatch(s_press_seen[index]))
-            MATCH_LOG("input player={} first press buttons={:#06x} (input_user={})", index,
-                      p_device->state.Gamepad.wButtons, p_device->input_user);
-
-        // Until what a player who just joined pressed is let go (Players window, hot join), and while the player's
-        // spawn menu is open, which then has the pad, the game sees it released; after a menu closes, what was held
-        // then is taken out of the pad until released. Read through the XInput hook's trampoline, so the Xbox
-        // menu's hold (what closed it) is checked here too.
-        // The guide comes first: a player in their blade (mcc/guide) isn't also opening the spawn menu.
         auto& gamepad = p_device->state.Gamepad;
-        AlphaRing::Input::HoldBackCombo(p_device->input_user, gamepad);
-        if (MCC::Splitscreen::JoinPressHeld(p_device->input_user, gamepad) ||
-            AlphaRing::Input::PadTakenByMenu(p_device->input_user, gamepad))
-            memset(&gamepad, 0, sizeof(gamepad));
+        static std::atomic<long> s_press_seen[8];
+        if (index < 8 && gamepad.wButtons != 0 && FirstThisMatch(s_press_seen[index]))
+            MATCH_LOG("input player={} first press buttons={:#06x} (controller_index={})", index, gamepad.wButtons, pad);
+
+        // The guide comes first (ReadForGame): a player in their blade isn't also opening the spawn menu.
         if (MCC::Spawn::HandlePlayerInput(index, gamepad))
             memset(&gamepad, 0, sizeof(gamepad));
     }
@@ -275,11 +253,21 @@ static CUserProfile* player0_game_profile(CGameManager* self, CUserProfile* base
     return &s_player0;
 }
 
+static thread_local const CUserProfile* t_profile = nullptr;
+static thread_local const CGamepadMapping* t_mapping = nullptr;
+
+CGameManager::Impersonate::Impersonate(const CUserProfile& profile, const CGamepadMapping& mapping) {
+    t_profile = &profile;
+    t_mapping = &mapping;
+}
+CGameManager::Impersonate::~Impersonate() { t_profile = nullptr, t_mapping = nullptr; }
+
 CUserProfile* CGameManager::get_player_profile(CGameManager *self, __int64 xid)  {
+    if (t_profile) return const_cast<CUserProfile*>(t_profile); // the games only read it
     auto index = get_index(xid);
     auto p_setting = AlphaRing::Global::MCC::Splitscreen();
 
-    static std::atomic<long> s_seen[4];
+    static std::atomic<long> s_seen[MCC::Splitscreen::kMaxSeats];
     if (FirstThisMatch(s_seen[index]))
         MATCH_LOG("get_player_profile xid={:#x} -> index {} override={} (caller {})", (unsigned long long)xid, index,
                   p_setting->b_override, Describe(_ReturnAddress()));
@@ -335,10 +323,11 @@ CUserProfile* CGameManager::get_player_profile(CGameManager *self, __int64 xid) 
 }
 
 CGamepadMapping* CGameManager::retrive_gamepad_mapping(CGameManager *self, __int64 xid) {
+    if (t_mapping) return const_cast<CGamepadMapping*>(t_mapping);
     auto index = get_index(xid);
     auto p_setting = AlphaRing::Global::MCC::Splitscreen();
 
-    static std::atomic<long> s_seen[4];
+    static std::atomic<long> s_seen[MCC::Splitscreen::kMaxSeats];
     if (FirstThisMatch(s_seen[index]))
         MATCH_LOG("retrive_gamepad_mapping xid={:#x} -> index {} (caller {})", (unsigned long long)xid, index,
                   Describe(_ReturnAddress()));

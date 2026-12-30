@@ -101,7 +101,7 @@ namespace AlphaRing::MenuSettings {
     void ClearArmor(int player, int game);
     void ApplyArmor(int player, CUserProfile& profile); // the running game's set fields
 
-    // Takes the four players' names from their profiles, then writes
+    // Takes the players' names from their profiles, then writes
     // everything to the file. Called when either menu closes; loading the
     // file puts the names back.
     void SaveAll();

@@ -10,12 +10,12 @@
 #include "global/Global.h"
 #include "input/Input.h"
 #include "input/MenuConfig.h"
-#include "lab/Lab.h"
 #include "mcc/CGameGlobal.h"
 #include "mcc/CGameManager.h"
 #include "mcc/CGamepadMapping.h"
 #include "mcc/mcc.h"
 #include "mcc/settings/MenuSettings.h"
+#include "mcc/splitscreen/Extra.h"
 #include "mcc/splitscreen/LeftRight.h"
 #include "mcc/splitscreen/Splitscreen.h"
 #include "mcc/splitscreen/Views.h"
@@ -105,9 +105,6 @@ namespace MCC::Guide {
             bool connected = AlphaRing::Input::GetXInputGetState(i, &state);
             pad.arrived = connected && !pad.connected;
             pad.connected = connected;
-#ifdef ALPHARING_LAB
-            if (!Lab::Lent(i)) // a seat someone else's controller played for a while: nothing is lost when it leaves
-#endif
             if (connected) pad.lost_at = now;
             const auto& g = state.Gamepad;
             int x = (g.wButtons & XINPUT_GAMEPAD_DPAD_LEFT) || g.sThumbLX < -kStick ? -1
@@ -425,7 +422,7 @@ namespace MCC::Guide {
                             MarkChanged(false);
                             Play(SndSelect);
                         } else {
-                            Notice(Split::Seats() >= kMaxSeats ? "All seats are taken." : "Wait for the mission to start.");
+                            Notice(Split::Seats() >= Split::MaxSeats() ? "All seats are taken." : "Wait for the mission to start.");
                         }
                     } else if (pad.pressed & XINPUT_GAMEPAD_B) {
                         return CloseAll();
@@ -527,7 +524,7 @@ namespace MCC::Guide {
         }
 
         int lost = LostSeat(now);
-        bool offered = lost >= 0 || (Split::HotJoinActive() && Split::Seats() < kMaxSeats);
+        bool offered = lost >= 0 || (Split::HotJoinActive() && Split::Seats() < Split::MaxSeats());
         for (int i = 0; i < kMaxPads; ++i) {
             auto& pad = s_pads[i];
             int seat = pad.connected ? Split::SeatOf(i) : -1;
@@ -563,7 +560,7 @@ namespace MCC::Guide {
             }
         }
         for (int seat = 0; seat < kMaxSeats; ++seat)
-            if (s_personal[seat].open && (seat >= Split::Seats() || seat == lost)) s_personal[seat] = {};
+            if (s_personal[seat].open && (seat >= Split::Extra::ShownSeats() || seat == lost)) s_personal[seat] = {};
     }
 
     void Update() {
@@ -581,7 +578,7 @@ namespace MCC::Guide {
             } else if (Combo(pad, g_menuConfig.controllerComboMask)) {
                 combo = true;
                 int seat = Split::SeatOf(i);
-                bool view = MCC::IsInGame() && CGameManager::running() && seat >= 0;
+                bool view = MCC::IsInGame() && CGameManager::running() && seat >= 0 && seat < Split::Extra::ShownSeats();
                 if (s_open || AlphaRing::Global::Global()->show_imgui || !view) {
                     ToggleSeats();
                 } else if (s_personal[seat].open) {
@@ -602,6 +599,7 @@ namespace MCC::Guide {
         for (auto& p : s_personal)
             if (p.warned && now - p.warned_at > 6000) p.warned = 0;
         ApplyChanges(false);
+        Split::Extra::Publish();
         Publish();
     }
 
@@ -761,13 +759,48 @@ namespace MCC::Guide {
 
     // ---- a seat
 
+    static void DrawLeaving(ImDrawList* dl, const Box& in, float h, float share) {
+        float top = in.b() - h;
+        dl->AddRectFilled({in.x, top}, {in.r(), in.b()}, IM_COL32(222, 226, 219, 255), h * 0.3f);
+        dl->AddRectFilled({in.x, top}, {in.x + std::max(in.w * share, h * 0.6f), in.b()}, IM_COL32(196, 43, 32, 255), h * 0.3f);
+        Draw::Text(dl, in.x + in.w * 0.5f, top + h * 0.1f, h * 0.7f, share > 0.4f ? IM_COL32_WHITE : Draw::kInk, "Leaving...",
+                   Draw::Center);
+    }
+
+    // What's under the bar of a seat that is one of nine: the player beside their helmet, or their settings.
+    static void DrawSmallSeat(ImDrawList* dl, const Box& in, int seat, bool lost, const std::string& name,
+                              const std::string& status, float text, float u, ULONGLONG now) {
+        auto& p = s_personal[seat];
+        bool ends = p.hold && Split::HowToLeave(seat) == Split::LeaveRule::MayEndMatch;
+        if (p.warned || ends) {
+            DrawWarning(dl, in.x, in.b(), in.w, text * 0.85f, p.warned ? TeamWarning(seat) : kEndWarning, p.warned);
+        } else if (p.open && !lost) {
+            DrawRows(dl, in, text * 0.95f, seat, false, false, now);
+        } else {
+            float helmet = std::min(in.h * 0.62f, 100 * u), x = in.x + 22 * u + helmet, room = in.r() - x;
+            Draw::Helmet(dl, in.x + 6 * u + helmet * 0.5f, in.y + in.h * 0.42f, helmet, lost ? IM_COL32(169, 176, 166, 255) : SeatColor(seat));
+            float y = in.y + in.h * 0.42f - text * 1.4f;
+            Draw::Text(dl, x, y, text * 1.25f, Draw::kInk, name, Draw::Left, room);
+            Draw::Text(dl, x, y + text * 1.6f, text * 0.88f, Draw::kSoft, lost ? "A on a free controller" : status, Draw::Left, room);
+            if (p.hold) DrawLeaving(dl, in, 34 * u, HoldShare(seat, now));
+        }
+    }
+
     static void DrawSeat(ImDrawList* dl, const Box& box, int seat, float u, ULONGLONG now) {
         auto& ms = Settings::State();
-        float radius = 16 * u, text = std::clamp(box.w * 0.092f, 22 * u, 33 * u);
+        bool compact = box.h < 330 * u; // one of nine
+        float radius = 16 * u, text = compact ? 27 * u : std::clamp(box.w * 0.092f, 22 * u, 33 * u);
         bool taken = seat < Split::Seats();
         if (!taken) {
             bool can = Split::SeatsChange();
             Draw::Plate(dl, box, radius, u, false);
+            if (compact) {
+                float g = 56 * u, words = Draw::Width(text * 1.15f, "to join"), x = box.x + (box.w - g - 16 * u - words) * 0.5f;
+                Draw::Button(dl, x, box.y + (box.h - g) * 0.5f, g, "A");
+                Draw::Text(dl, x + g + 16 * u, box.y + (box.h - text * 1.4f) * 0.5f, text * 1.15f, Draw::kSoft,
+                           MCC::IsInGame() ? "drop in" : "to join");
+                return;
+            }
             float glyph = std::min(box.h * 0.3f, 100 * u), cy = box.y + box.h * 0.38f;
             Draw::Button(dl, box.x + (box.w - glyph) * 0.5f, cy - glyph * 0.5f, glyph, "A");
             Draw::Text(dl, box.x + box.w * 0.5f, cy + glyph * 0.65f, text * 1.25f, Draw::kInk, "Press A", Draw::Center);
@@ -781,7 +814,7 @@ namespace MCC::Guide {
         bool keyboard = seat == 0 && ms.useKM;
         bool lost = !keyboard && (pad < 0 || pad >= kMaxPads || !s_pads[pad].connected);
         bool teams = TeamsOffered();
-        float bar = std::min(70 * u, box.h * 0.2f);
+        float bar = compact ? 50 * u : std::min(70 * u, box.h * 0.2f);
         Draw::Shadow(dl, box, radius, 10 * u);
         dl->AddRectFilled({box.x, box.y}, {box.r(), box.b()}, IM_COL32_WHITE, radius);
         Draw::Rect(dl, {box.x, box.y, box.w, bar}, lost ? Draw::kSilver : teams ? TeamFill(ms.teamIndex[seat]) : Draw::kGreen,
@@ -807,6 +840,13 @@ namespace MCC::Guide {
 
         Box in{box.x + 14 * u, box.y + bar + 8 * u, box.w - 28 * u, box.h - bar - 20 * u};
         std::string name = "Player " + std::to_string(seat + 1);
+        bool waits = seat >= Split::Extra::ShownSeats() && MCC::IsInGame();
+        std::string status = lost ? "Controller lost" : waits ? "Not in this game" : keyboard ? "Keyboard and mouse"
+                           : MCC::IsInGame() ? "Playing" : seat >= Split::kGameSeats ? "Halo 3 multiplayer" : "Ready";
+        if (compact) {
+            DrawSmallSeat(dl, in, seat, lost, name, status, text, u, now);
+            return;
+        }
         if (p.open && !lost) {
             float line = text * 0.95f;
             Draw::Text(dl, in.x + in.w * 0.5f, in.y, line, Draw::kSoft, name, Draw::Center);
@@ -821,10 +861,9 @@ namespace MCC::Guide {
             return;
         }
 
-        std::string status = lost ? "Controller lost" : keyboard ? "Keyboard and mouse" : MCC::IsInGame() ? "Playing" : "Ready";
         bool holding = p.hold != 0;
-        bool compact = box.h < 420 * u;
-        float helmet = std::min(compact ? 80 * u : 140 * u, in.h * 0.36f);
+        bool low = box.h < 420 * u;
+        float helmet = std::min(low ? 80 * u : 140 * u, in.h * 0.36f);
         float warn = p.warned || (holding && Split::HowToLeave(seat) == Split::LeaveRule::MayEndMatch) ? 1.0f : 0.0f;
         if (warn) helmet *= 0.7f;
         float cy = in.y + in.h * (warn ? 0.2f : 0.34f);
@@ -841,11 +880,8 @@ namespace MCC::Guide {
         }
         float bottom = in.b();
         if (holding) {
-            float h = 34 * u, share = HoldShare(seat, now);
-            dl->AddRectFilled({in.x, bottom - h}, {in.r(), bottom}, IM_COL32(222, 226, 219, 255), h * 0.3f);
-            dl->AddRectFilled({in.x, bottom - h}, {in.x + std::max(in.w * share, h * 0.6f), bottom}, IM_COL32(196, 43, 32, 255), h * 0.3f);
-            Draw::Text(dl, in.x + in.w * 0.5f, bottom - h * 0.9f, h * 0.7f, share > 0.4f ? IM_COL32_WHITE : Draw::kInk,
-                       "Leaving...", Draw::Center);
+            float h = 34 * u;
+            DrawLeaving(dl, in, h, HoldShare(seat, now));
             bottom -= h + 8 * u;
         }
         if (p.warned) DrawWarning(dl, in.x, bottom, in.w, text * 0.88f, TeamWarning(seat), p.warned);
@@ -860,9 +896,12 @@ namespace MCC::Guide {
     // ---- the pages
 
     static void DrawPlayers(ImDrawList* dl, const Box& page, float u, ULONGLONG now) {
-        int cols = kMaxSeats <= 4 ? kMaxSeats : (kMaxSeats + 1) / 2, rows = kMaxSeats <= 4 ? 1 : 2;
-        float gap = 22 * u, w = (page.w - gap * (cols - 1)) / cols, h = (page.h - gap * (rows - 1)) / rows;
-        for (int seat = 0; seat < kMaxSeats; ++seat)
+        // The four seats of any game; all of them, on the grid the views will have, once those are taken.
+        int taken = Split::Seats(), seats = taken < Split::kGameSeats ? Split::kGameSeats : std::max(Split::MaxSeats(), taken);
+        bool grid = seats > Split::kGameSeats;
+        int cols = grid ? Split::kGridColumns : seats, rows = (seats + cols - 1) / cols;
+        float gap = (grid ? 16 : 22) * u, w = (page.w - gap * (cols - 1)) / cols, h = (page.h - gap * (rows - 1)) / rows;
+        for (int seat = 0; seat < seats; ++seat)
             DrawSeat(dl, {page.x + (seat % cols) * (w + gap), page.y + (seat / cols) * (h + gap), w, h}, seat, u, now);
     }
 
@@ -937,8 +976,10 @@ namespace MCC::Guide {
 
     static std::string Subtitle() {
         if (!MCC::IsInGame()) {
-            int free = kMaxSeats - Split::Seats();
-            return std::to_string(Split::Seats()) + " playing \xC2\xB7 " + std::to_string(free) + (free == 1 ? " seat free" : " seats free");
+            int seats = Split::Seats(), free = kMaxSeats - seats;
+            std::string playing = std::to_string(seats) + " playing \xC2\xB7 ";
+            if (seats > Split::kGameSeats) return playing + "more than 4 only in Halo 3 multiplayer";
+            return playing + std::to_string(free) + (free == 1 ? " seat free" : " seats free");
         }
         constexpr const char* kGames[] = {"Halo: CE", "Halo 2", "Halo 3", "Halo 4", "Halo 2: Anniversary", "Halo 3: ODST", "Halo: Reach"};
         auto p_global = GameGlobal();
@@ -998,7 +1039,7 @@ namespace MCC::Guide {
         bool one_team = s_page == PagePlayers && !MCC::IsInGame() && Split::Seats() > 1 && OnOneTeam();
         std::string help = notice ? s_notice : one_team ? "Everyone is on one team: a team match would end as it starts"
                          : s_page != PagePlayers ? kHelp[s_page] : MCC::IsInGame() ? "Changes happen straight away"
-                         : Split::Seats() >= kMaxSeats ? "Everyone's in" : kHelp[s_page];
+                         : Split::Seats() >= Split::MaxSeats() ? "Everyone's in" : kHelp[s_page];
         float room = page.header.w - hw - sw - 80 * u;
         if (notice || one_team) { // on a plate, to stand out
             float w = std::min(Draw::Width(29 * u, help), room);
@@ -1017,7 +1058,7 @@ namespace MCC::Guide {
         if (s_page == PagePlayers) {
             buttons.y = {"Y", "Your settings"};
             buttons.b = {"B", "Hold to leave"};
-            buttons.a = {"A", "Join"};
+            if (Split::Seats() < Split::MaxSeats()) buttons.a = {"A", "Join"};
             if (TeamsOffered()) buttons.middle.push_back({"<>", "Switch team"});
         } else {
             buttons.b = {"B", "Back"};
@@ -1035,7 +1076,7 @@ namespace MCC::Guide {
 
     static void DrawBlade(ImDrawList* dl, int seat, ULONGLONG now) {
         auto& p = s_personal[seat];
-        ImVec4 view = Split::PlayerViewRect(seat, Split::Seats()); // x, y, width, height
+        ImVec4 view = Split::PlayerViewRect(seat, Split::Extra::ShownSeats()); // x, y, width, height
         // sized for a quarter of a 1080p screen, and scaled with the view: smaller in a 3x3 grid, larger alone
         float s = std::clamp(std::min(view.z / 960.0f, view.w / 540.0f), 0.55f, 1.35f * ImGui::GetIO().DisplaySize.y / 1080.0f);
         float w = std::min(900 * s, view.z), h = view.w;
