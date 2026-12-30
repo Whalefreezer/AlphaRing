@@ -1,9 +1,10 @@
-# Progress: testable build (29 Dec 2026)
+# Progress: testable build (30 Dec 2026)
 
 The new menus work in Halo 3 multiplayer.
 
-**Installed now (30 Dec, evening): `nine-8021fda5de2d`**, the new menus plus the experiment with up to nine players for Halo 3 multiplayer. How to try
-it, what works and how to go back to the normal build: [`docs/EIGHT_PLAYERS.md`](docs/EIGHT_PLAYERS.md).
+**Installed now (30 Dec, night): `nine-5c24bca59271`.** Halo 3 multiplayer takes up to nine players with nine controllers, joining
+like anyone else; no button trick any more. What it can and can't do, how it works, and how to carry it over to MCC
+updates and other games: [`docs/EXTRA_PLAYERS.md`](docs/EXTRA_PLAYERS.md).
 
 ## Try it
 Start Halo. To install a newer build, with the game closed:
@@ -28,7 +29,7 @@ blades run off the top and bottom of the screen instead of floating as a card, o
 in tabs cut out of the silver, edges bow in toward the page, and the title and buttons have darker bands. Turning sweeps
 the blade across. It's all in `src/mcc/guide/Blades.cpp`. The font is still Segoe UI; the dashboard's was its own.
 
-## Tested in the real game (Halo 3 custom game, 2 to 4 virtual controllers)
+## Tested in the real game (Halo 3 custom game, 2 to 9 virtual controllers)
 - Any controller opens the menu, and MCC no longer reacts behind it. A plain Start still pauses.
 - Joining, switching team and leaving, at the menus and mid-match. The match carries on.
 - Two players in their settings at once while the others play. Look speed and buttons changed mid-match take effect.
@@ -54,5 +55,4 @@ the blade across. It's all in `src/mcc/guide/Blades.cpp`. The font is still Sego
 - Build: `tools/build-linux.sh` (podman image already on this machine; seconds). Output: `build/xwin/WTSAPI32.dll`.
 - The released v1.4.0 DLL came from upstream's `feature/MenuChange`, not the `1.4.0` tag, so that's merged in.
 - New settings sit after everything else in `alpha_ring_menu.bin`, so v1.4.0 can still read the file.
-- Eight players: option A works in Halo 3 ([`docs/EIGHT_PLAYERS.md`](docs/EIGHT_PLAYERS.md)). Next is reading controllers
-  5 to 8 in MCC, then more than four on the Players screen. A plain `tools/build-linux.sh` leaves the experiment out.
+- Extra players: [`docs/EXTRA_PLAYERS.md`](docs/EXTRA_PLAYERS.md).
