@@ -147,10 +147,10 @@ namespace MCC::Splitscreen {
 
     bool HotJoinOn() { return AlphaRing::Global::MCC::Splitscreen()->b_override && s_hot_join; }
 
-    // How a game takes a player joining in the middle of a mission. Halo 3, ODST, Reach and Halo 4 make the player MCC
-    // signs in. Halo CE and Halo 2 make their players as a mission loads, so their modules keep all four and hold back
-    // the ones who haven't joined (module/entry/halo1/hotjoin.cpp, halo2/hotjoin.cpp), where this build has all the
-    // module's addresses; the module notes whether the running mission started so (Active).
+    // How a game takes a player joining in the middle of a mission. Halo 3, ODST, Reach, Halo 4 and Halo 2 Anniversary
+    // MP make the player MCC signs in. Halo CE and Halo 2 make their players as a mission loads, so their modules keep
+    // all four and hold back the ones who haven't joined (module/entry/halo1/hotjoin.cpp, halo2/hotjoin.cpp), where
+    // this build has all the module's addresses; the module notes whether the running mission started so (Active).
     bool HotJoinReserves(int game) {
         return HotJoinOn() && (game == CGameGlobal::Halo1 ? Halo1::Entry::HotJoin::Available()
                              : game == CGameGlobal::Halo2 && Halo2::Entry::HotJoin::Available());
@@ -158,7 +158,7 @@ namespace MCC::Splitscreen {
 
     static bool SignsIn(int game) {
         return game == CGameGlobal::Halo3 || game == CGameGlobal::Halo3ODST || game == CGameGlobal::HaloReach ||
-               game == CGameGlobal::Halo4;
+               game == CGameGlobal::Halo4 || game == CGameGlobal::GroundHog;
     }
 
     // A running map takes joins (not one that is still loading).
