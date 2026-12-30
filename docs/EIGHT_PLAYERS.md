@@ -33,7 +33,7 @@ menu players and extra players (reload, melee, idle movements). Bodies seen from
 
 **2. Where do we listen from?** Halo 3 has an ear for each of its four players, at that player's camera, and plays each sound
 as the ear nearest to it hears it. Extra players had no ear, so their surroundings were as quiet as they are from where
-players 1 to 4 stand. Each has one now. Measured with an extra player firing about 60 m from the nearest menu player: -43 dB
+players 1 to 4 stand. Each has one now. Measured with an extra player firing at the other end of the map from the menu players: -43 dB
 before, -21.5 dB now; a menu player's own shots are -22 dB. It stays one mix for one TV: everybody hears everything that's
 near anybody, and left and right are as that nearest player faces. Wind and other background sound still follows the menu
 players only.
