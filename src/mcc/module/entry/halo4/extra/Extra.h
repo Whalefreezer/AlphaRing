@@ -6,10 +6,13 @@
 
 #include <cstddef>
 
-// Halo 4 with more players than the four it has room for: what is where in it, for blam/extra/Extra.h.
+// Halo 4 with more players than the four it has room for: what is where in it, for blam/extra/Extra.h and blam/extra4
+// (shared with Halo 2 Anniversary's multiplayer, which is this engine).
 #define EXTRA_NAMESPACE Halo4::Entry::Extra
 #define EXTRA_NAME "Halo 4"
 #define EXTRA_ENTRY Halo4SplitscreenEntry
+#define EXTRA_ENTRIES Halo4SplitscreenEntrySet()
+#define AT(NAME) OFFSET_HALO4_##NAME
 
 namespace EXTRA_NAMESPACE {
     enum Slot {
@@ -35,6 +38,8 @@ namespace EXTRA_NAMESPACE {
     constexpr int kArmsWeapon = 0x6C, kArmsHandSize = 0x2EC8; // ... and the weapon in each hand
     constexpr int kObserverSize = 0x428, kObserverCamera = 0x15C;
     constexpr int kRumbleSize = 0x1D8;
+    constexpr int kGenerationSize = 0x1A2F834, kPoses = 0x1A15604; // of a tick's poses; where in it the arms' are
+    constexpr int kHudScreenFlags = 0x88;
 
     // How a player looks and who they are.
     struct Configuration {

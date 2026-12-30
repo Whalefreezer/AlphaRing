@@ -261,3 +261,7 @@ DefOffset(OFFSET_HALOREACH_PF_EXPOSURE_ADAPT, 0x25DE08)  // void (settings*, exp
 DefOffset(OFFSET_HALOREACH_PF_EXPOSURE_KEEP, 0x25E1CC)   // void (exposure*, int surface) - copies the surface to be read later
 DefOffset(OFFSET_HALOREACH_PF_TEXTURE_READABLE, 0x28ACC8) // ID3D11Resource* (texture*) - its copy the CPU can read
 DefOffset(OFFSET_HALOREACH_PV_D3D_DEVICE, 0x4E38878)     // ID3D11Device*
+// void (int object) - an object is deleted: what players aim at, their cameras, their rumble
+DefOffset(OFFSET_HALOREACH_PF_PLAYERS_OBJECT_GONE, 0x522F8)
+DefOffset(OFFSET_HALOREACH_PF_DIRECTOR_OBJECT_GONE, 0xC527C)
+DefOffset(OFFSET_HALOREACH_PF_RUMBLE_OBJECT_GONE, 0x162308)

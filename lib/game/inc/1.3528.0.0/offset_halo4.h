@@ -175,3 +175,7 @@ DefOffset(OFFSET_HALO4_PF_HUD_KEEP, 0x3EA7AC)        // void (keeper*) - in a ma
 DefOffset(OFFSET_HALO4_PF_LISTENERS_UPDATE, 0x59B00) // void (bool) - puts Wwise's listeners at the users' cameras
 DefOffset(OFFSET_HALO4_PF_LISTENER_SET, 0x9B8250)    // int (const float[9] forward, up, position; int which) - AK::SoundEngine::SetListenerPosition
 DefOffset(OFFSET_HALO4_PV_LISTENERS, 0x4968798)      // unsigned: a bit for each that's there, for this frame's sounds
+// void (int object) - an object is deleted: what players aim at, their cameras, their rumble
+DefOffset(OFFSET_HALO4_PF_PLAYERS_OBJECT_GONE, 0x915D0)
+DefOffset(OFFSET_HALO4_PF_DIRECTOR_OBJECT_GONE, 0x10B488)
+DefOffset(OFFSET_HALO4_PF_RUMBLE_OBJECT_GONE, 0x1E5CD0)

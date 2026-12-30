@@ -359,3 +359,6 @@ struct halo3_teb_data_definition {
     void* nondet_light_data;
     void* render_object;
 };
+// void (int object) - an object is deleted: what players aim at, their cameras
+DefOffset(OFFSET_HALO3_PF_PLAYERS_OBJECT_GONE, 0xEC3EC)
+DefOffset(OFFSET_HALO3_PF_DIRECTOR_OBJECT_GONE, 0x1316A0)
