@@ -10,7 +10,7 @@ zoom, deaths and respawns, and a line in MCC's results at the end. It's a workin
 (A name is covered in the first picture.)
 
 ### Try it on the TV
-The build to try is installed: `eight-7191bc3176df`. It plays like the normal one until you use these buttons, and only in Halo 3
+The build to try is installed: `eight-7ad0a76ab46f`. It plays like the normal one until you use these buttons, and only in Halo 3
 multiplayer.
 
 1. For all eight, get four players in first: Start + left stick click at MCC's menus, then A on each spare controller.
@@ -51,13 +51,25 @@ out. Lowering the resolution would therefore not help much. Video memory stays a
 ### What broke
 - **Fixed:** the game froze when an extra player died, and crashed when a second match began. Both came from drawing or
   updating with data from the wrong moment. The same situations pass now.
+- **Fixed after Robert's first try on the TV (30 Dec, afternoon):**
+  - *Objects blinking for players 1 and 2.* The game skips wall pieces and lights that were hidden in a player's last
+    frames, and remembers that for four players only. Extra players were drawn under the first four's numbers, so what was
+    hidden from player 3 of 6 went missing for player 1. They have their own memory of it now. Measured in the same scene
+    with the fix off and on: 226 of 359 frames with something blinking in player 1's view, then none.
+  - *Player 2 not answering.* With one controller and two seats, player 2 has no controller, and the game only listens to
+    seats that have one. A seat your controller moves to counts as having one now.
+  - *Some players' pictures too bright.* The game measures each view's brightness through 16 small textures shared in turn,
+    enough for four views and not for six. Each view keeps its own now.
+  - *For one frame, players 3 to 6 all showing player 1's picture* (once in his recording). If the extra players' data is
+    missing for a frame, their last picture stays. Why it goes missing isn't known; it didn't happen by itself in tests.
+  - *A view left at its old size* when a player was added (seen once in tests).
 - **Still open:**
   - **Controllers 5 to 8 aren't connected to the game yet.** The button trick above stands in for them. Reading eight
     works in a test program (below), but not yet inside MCC.
   - The Players screen can't seat more than four. Extra players are named "Player 5" to "Player 8", share player 2's
     armour and use the button layout of players 1 to 4 in order.
   - They can't open the pause menu or leave, and nothing was done for their rumble.
-- **Not tested:** the settings blades while the grid is up (they're drawn for at most four views), real controllers (mine were virtual, through Steam), objective modes, Forge, other maps, bots or many
+- **Not tested:** the settings blades while the grid is up (they're drawn for at most four views), real controllers (all tests here used virtual ones; Robert has played with one real one), objective modes, Forge, other maps, bots or many
   vehicles, sound for the extra players. Campaign is switched off for this on purpose.
 
 ### What it would take from here
