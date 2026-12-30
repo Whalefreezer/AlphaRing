@@ -20,7 +20,7 @@ namespace Halo1::Entry::HotJoin {
                  OFFSET_HALO1_PV_PLAYER_COUNT, OFFSET_HALO1_PF_OBJECT_DELETE, OFFSET_HALO1_PF_PLAYER_SET_UNIT,
                  OFFSET_HALO1_PF_OBJECT_GET_ORIGIN, OFFSET_HALO1_PF_OBJECT_SET_POSITION,
                  OFFSET_HALO1_PF_OBJECT_TELEPORTED, OFFSET_HALO1_PV_SABER_SPLIT, OFFSET_HALO1_PV_SABER_SPLIT_STATE,
-                 OFFSET_HALO1_PF_SABER_SET_SPLIT);
+                 OFFSET_HALO1_PF_SABER_SET_SPLIT, OFFSET_HALO1_PV_GAME_ENGINE);
 
     constexpr int kSlots = 4;
 
@@ -61,6 +61,9 @@ namespace Halo1::Entry::HotJoin {
     char* Globals(__int64 module) { return *(char**)(module + OFFSET_HALO1_PV_LOCAL_PLAYERS); }
     int Handle(char* globals, int local) { return *(int*)(globals + 0xB8 + 4 * local); }
     int Unit(char* globals, int local) { return *(int*)(globals + 0xC8 + 4 * local); }
+
+    // Multiplayer: who joins comes in where the game puts them, not beside someone who may be an enemy.
+    bool Multiplayer(__int64 module) { return *(void**)(module + OFFSET_HALO1_PV_GAME_ENGINE) != nullptr; }
 
     int Joined() { return std::clamp(MCC::Splitscreen::PlayerCount(), 1, kSlots); }
 
@@ -151,11 +154,14 @@ namespace Halo1::Entry::HotJoin {
     void Update(__int64 module) {
         char* globals = Globals(module);
         if (globals == nullptr) return;
-        if (s_slots == 0) s_slots = std::clamp((int)*(short*)(globals + 0xB4), 1, kSlots);
+        // In multiplayer the game gives them their places one after the other in the first ticks.
+        int slots = 0;
+        for (int j = 0; j < kSlots; ++j) slots += Handle(globals, j) != -1;
+        s_slots = std::clamp(slots, (std::max)(s_slots, 1), kSlots);
         int joined = (std::min)(Joined(), s_slots);
+        bool multiplayer = Multiplayer(module);
         for (int j = joined; j < s_slots; ++j) {
-            s_held_back[j] = true;
-            s_place[j] = kPlaceTicks;
+            if (!multiplayer) s_held_back[j] = true, s_place[j] = kPlaceTicks;
             Forget(j);
             int unit = Unit(globals, j);
             if (unit == -1) continue;

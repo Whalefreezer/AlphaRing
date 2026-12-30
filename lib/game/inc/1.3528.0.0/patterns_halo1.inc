@@ -276,4 +276,7 @@ const OffsetPatterns kHalo1Patterns[] = {
     {&OFFSET_HALO1_PV_HUD_DRAWING_PLAYER, 0x29af2b8, Data, {
         Rel("0F B7 35 ?? ?? ?? ?? B8 03 00 00 00 66 B9 04 00 66 3B F8 75", 0x3, 0x7, 0x0),
         Rel("0F BF 0D ?? ?? ?? ?? 89 4D 67 48 8B C8 48 C1 E9 10 48 89 45 6F", 0x3, 0x7, 0x0)}},
+    {&OFFSET_HALO1_PV_GAME_ENGINE, 0x2e9f820, Data, {
+        Rel("C1 E8 02 24 01 75 ?? 48 83 3D ?? ?? ?? ?? 00 75 ?? B8 01 00 00 00", 0xa, 0xf, 0x0),
+        Rel("48 8B 05 ?? ?? ?? ?? 48 85 C0 74 ?? 48 8B 40 10 48 85 C0 74 ?? FF D0", 0x3, 0x7, 0x0)}},
 };
