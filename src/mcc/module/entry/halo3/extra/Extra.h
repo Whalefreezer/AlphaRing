@@ -27,7 +27,7 @@ namespace EXTRA_NAMESPACE {
         SlotObservers = 0x578, // the cameras
     };
     constexpr int kInTick = 0x5D8;        // not a pointer: a byte, set while a tick runs
-    constexpr int kMultiplayer = 2;       // the game type
+    constexpr int kGameType = 0x10, kMultiplayer = 2; // where the game says which kind it is
     constexpr int kControlSize = 0x110, kControlUnit = 0xC0;
     constexpr int kArmsSize = 0x2430;     // a user's; +4 their unit
     constexpr int kArmsWeapon = 0x3C, kArmsHandSize = 0x11BC; // ... and the weapon in each hand
@@ -36,6 +36,7 @@ namespace EXTRA_NAMESPACE {
     constexpr int kRumbleSize = 0x98;
 
     constexpr int kPlayerArray = 0x48, kPlayerSize = 0x2F8, kPlayerConfiguration = 0x58; // lib/game/src/halo3/game/players.h
+    constexpr int kPlayerFlags = 4, kPlayerId = 8, kPlayerMachine = 0x14, kPlayerMachineSize = 6, kPlayerUnit = 0x28;
     using Configuration = c_player_configuration;
 
     // The options a player is made from, one for each in the game's globals.

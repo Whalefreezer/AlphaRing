@@ -27,7 +27,7 @@ namespace EXTRA_NAMESPACE {
 
     bool Multiplayer(GameData data) {
         auto game = data ? data[SlotGame] : nullptr;
-        return game && game[0x10] == kMultiplayer;
+        return game && game[kGameType] == kMultiplayer;
     }
 
     // ---- swapping

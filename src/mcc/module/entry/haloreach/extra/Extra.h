@@ -32,7 +32,7 @@ namespace EXTRA_NAMESPACE {
     };
     // Player effects (hit flash, shake) aren't among the blocks: here there is one for each of the 16 players.
 
-    constexpr int kMultiplayer = 3;       // the game type
+    constexpr int kGameType = 0x10, kMultiplayer = 3; // where the game says which kind it is
     constexpr int kControlSize = 0x180, kControlUnit = 0x80;
     constexpr int kArmsSize = 0x53A8;     // a user's; +4 their unit
     constexpr int kArmsWeapon = 0x3C, kArmsHandSize = 0x2978; // ... and the weapon in each hand
@@ -53,6 +53,7 @@ namespace EXTRA_NAMESPACE {
     };
     static_assert(sizeof(Configuration) == 0x80 && offsetof(Configuration, team) == 0x78);
     constexpr int kPlayerArray = 0x50, kPlayerSize = 0x490, kPlayerConfiguration = 0x130;
+    constexpr int kPlayerFlags = 4, kPlayerId = 8, kPlayerMachine = 0x14, kPlayerMachineSize = 6, kPlayerUnit = 0x28;
 
 #pragma pack(push, 1)
     // The options a player is made from, one for each in the game's globals.

@@ -7,6 +7,8 @@
 
 #include <cstring>
 
+namespace Halo4::Entry::Extra { bool PaintGrid(); }
+
 namespace Halo4::Entry::Splitscreen {
     namespace LeftRight = MCC::Splitscreen::LeftRight;
 
@@ -79,6 +81,7 @@ namespace Halo4::Entry::Splitscreen {
     }
 
     Halo4SplitscreenEntry(entry_bars, OFFSET_HALO4_PF_DRAW_SPLITSCREEN_BARS, void, draw_bars) {
+        if (Extra::PaintGrid()) return; // more than four players (extra/Views.cpp)
         if (!LeftRight::PaintDividers(kGame, entry_bars.m_target - entry_bars.m_offset))
             ((draw_bars_t)entry_bars.m_pOriginal)();
     }

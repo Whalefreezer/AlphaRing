@@ -78,7 +78,7 @@ namespace EXTRA_NAMESPACE {
         if (player.Here()) PlayerBack(data, player.Datum(index), options);
         else NewPlayer(index, options);
         if (!player.Here()) return;
-        memcpy(player.Machine(), PlayerAt(data, 0).Machine(), 6); // present
+        memcpy(player.Machine(), PlayerAt(data, 0).Machine(), kPlayerMachineSize); // present
         s_player[extra] = player.Datum(index);
         s_acts[extra] = false;
         if (int bank = extra / kUsers; !g_used[bank]) memcpy(&g_banks[bank], &s_fresh, sizeof(Bank)); // not a former player's

@@ -85,10 +85,10 @@ namespace EXTRA_NAMESPACE {
         unsigned char* at;
         bool Here() const { return *(short*)at != 0; }
         int Datum(int index) const { return *(unsigned short*)at << 16 | index; }
-        bool Left() const { return (*(int*)(at + 4) & 2) != 0; } // the match keeps them, for their score
-        long long Id() const { return *(long long*)(at + 8); }
-        unsigned char* Machine() const { return at + 0x14; } // 6 bytes; the simulation drops who is on none it knows
-        int Unit() const { return *(int*)(at + 0x28); }
+        bool Left() const { return (*(int*)(at + kPlayerFlags) & 2) != 0; } // the match keeps them, for their score
+        long long Id() const { return *(long long*)(at + kPlayerId); }
+        unsigned char* Machine() const { return at + kPlayerMachine; } // the simulation drops who is on none it knows
+        int Unit() const { return *(int*)(at + kPlayerUnit); }
         Configuration& Configured() const { return *(Configuration*)(at + kPlayerConfiguration); }
     };
     Player PlayerAt(GameData data, int index); // `at` is null while there are no players
