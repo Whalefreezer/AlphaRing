@@ -102,3 +102,54 @@ DefOffset(OFFSET_HALO4_PF_VIEW_TO_SCREEN_5, 0x341DD8) // bool (int shader, int, 
 DefOffset(OFFSET_HALO4_PF_VIEW_TO_SCREEN_6, 0x38AFCC) // void (int, int, const float place[4], const float from[4])
 DefOffset(OFFSET_HALO4_RENDER_VIEW_COPY_RETURN, 0x122DEF) // where the renderer's own call to it returns
 DefOffset(OFFSET_HALO4_PF_UPLOAD_CONSTANT, 0x383CF8)  // void (int which, const float*, int size)
+// ... what happens to a player reaches their user
+DefOffset(OFFSET_HALO4_PF_NEXT_USER, 0x95DAC)        // bool ({player, user}*) - the next user who has the player
+DefOffset(OFFSET_HALO4_NEXT_USER_RETURN_SPAWN_1, 0x87C1D) // where these ask it for the first, and the next
+DefOffset(OFFSET_HALO4_NEXT_USER_RETURN_SPAWN_2, 0x87C65)
+DefOffset(OFFSET_HALO4_NEXT_USER_RETURN_SPAWN_3, 0x87CFE)
+DefOffset(OFFSET_HALO4_NEXT_USER_RETURN_SPAWN_4, 0x87D54)
+DefOffset(OFFSET_HALO4_NEXT_USER_RETURN_HUD, 0x85ABD)     // the HUD is reset
+DefOffset(OFFSET_HALO4_NEXT_USER_RETURN_CAMERA, 0x10AE24) // the camera turns with a new body
+DefOffset(OFFSET_HALO4_NEXT_USER_RETURN_MESSAGE, 0x12D9E0) // text on the HUD
+DefOffset(OFFSET_HALO4_NEXT_USER_RETURN_DEATH, 0x1CCF83)
+DefOffset(OFFSET_HALO4_NEXT_USER_RETURN_EFFECT_1, 0x104C5A) // an effect's screen flash, shake, rumble
+DefOffset(OFFSET_HALO4_NEXT_USER_RETURN_EFFECT_2, 0x104CBB)
+DefOffset(OFFSET_HALO4_NEXT_USER_RETURN_SHAKE_1, 0x1E6532)  // the same for damage
+DefOffset(OFFSET_HALO4_NEXT_USER_RETURN_SHAKE_2, 0x1E65D5)
+DefOffset(OFFSET_HALO4_NEXT_USER_RETURN_RUMBLE_1, 0x1E6090)
+DefOffset(OFFSET_HALO4_NEXT_USER_RETURN_RUMBLE_2, 0x1E60D8)
+DefOffset(OFFSET_HALO4_PF_UNIT_HURT, 0x5F59B4)       // void (int unit, damage*)
+DefOffset(OFFSET_HALO4_PF_UNIT_ZOOM_OFF, 0x5F3A54)   // void (int unit, bool)
+DefOffset(OFFSET_HALO4_PF_PLAYER_PLACE, 0x80ADC)     // void (int player, const vector* forward, const vector* up) - turns them there
+// ... first person arms
+DefOffset(OFFSET_HALO4_PF_FP_EVENT, 0x3B399C)        // void (int unit, int, int event, int hand, bool) - fire, reload, melee...
+DefOffset(OFFSET_HALO4_PF_FP_HIDE, 0x3B3890)         // void (int unit, bool)
+DefOffset(OFFSET_HALO4_PF_FP_OBJECT_GONE, 0x3B3388)  // void (int object) - a weapon or unit is deleted
+DefOffset(OFFSET_HALO4_PF_FP_POSE, 0x134178)         // bool (int user, int weapon, int hand, node**, int* count) - between ticks
+DefOffset(OFFSET_HALO4_PF_FP_SWAY, 0x1345B4)         // bool (int user, node*) - what the arms do to the camera
+DefOffset(OFFSET_HALO4_PF_FP_DIRECTION, 0x1343E4)    // bool (int user, int which, float out[3]) - likewise the aim
+DefOffset(OFFSET_HALO4_PV_INTERPOLATION, 0x10BA800)  // the store with the poses of the last ticks*
+DefOffset(OFFSET_HALO4_PF_NODE_BLEND, 0x1331E8)      // void (node* from, node* to, float, node* out)
+// ... effects, drawn for the eyes of one user or of nobody in particular (-1)
+DefOffset(OFFSET_HALO4_PF_FP_USER_WITH_WEAPON, 0x3B2B2C) // int (int weapon, bool)
+DefOffset(OFFSET_HALO4_FP_MARKERS_HOLDER_RETURN, 0x3B2D66) // where the search for a marker on it asks that
+DefOffset(OFFSET_HALO4_PF_EFFECTS_FP_WEAPON, 0xFF138) // void (int user, int weapon, bool comes)
+DefOffset(OFFSET_HALO4_PF_PARTICLES_SORT, 0x27BDE0)  // void (int user)
+DefOffset(OFFSET_HALO4_PF_EFFECTS_DRAW, 0xFD754)     // void (int user, int pass)
+DefOffset(OFFSET_HALO4_PF_CAMERA_OF_USER, 0x12662C)  // camera* (int user)
+DefOffset(OFFSET_HALO4_PV_SORTING_CAMERA, 0x4969770) // camera*: the one particles are sorted for
+// ... shader constants
+DefOffset(OFFSET_HALO4_PF_CONSTANTS_WRITE, 0x383AB4) // void (buffer*, int offset, const void*, int size)
+DefOffset(OFFSET_HALO4_PV_CONSTANT_BUFFERS, 0x30BA220) // 0x30 bytes each: +8 the contents, +0x18 ID3D11Buffer*
+// ... what the renderer remembers of each user
+DefOffset(OFFSET_HALO4_PV_HIDDEN_WALLS, 0x1102910)   // which wall pieces were hidden from whom (blam/extra/Views.inl)
+DefOffset(OFFSET_HALO4_PV_HIDDEN_LIGHTS, 0x10F1C50)  // ... and which lights
+DefOffset(OFFSET_HALO4_PV_VIEW_NEEDS, 0x4969BB4)     // what the last view drew needs, at +4 its user, at +0xC int[4] each user's
+DefOffset(OFFSET_HALO4_PF_QUERY_NEW, 0x3A3C34)       // void ({_, query*}*) - a new occlusion query, letting go of the old
+DefOffset(OFFSET_HALO4_PF_EXPOSURE_ADAPT, 0x359768)  // void (settings*, exposure*, flags, 4 floats) - reads the oldest
+DefOffset(OFFSET_HALO4_PF_EXPOSURE_KEEP, 0x380FD0)   // int (int from, exposure*, int, int, bool) - measures the view, to be read later
+DefOffset(OFFSET_HALO4_PF_EXPOSURE_COPY, 0x388DFC)   // void (surface*) - ... with a copy the CPU can read, kept with the texture
+DefOffset(OFFSET_HALO4_PV_EXPOSURE_COPY_ID, 0xD5F8B8) // GUID: ... under this
+DefOffset(OFFSET_HALO4_PF_SURFACE, 0x34D498)         // surface* (surface* out, int which)
+DefOffset(OFFSET_HALO4_PV_POINTERS, 0x496A180)       // void*[16]: a number of four bytes is a pointer: [its first 4 bits] + 4 times it
+DefOffset(OFFSET_HALO4_PV_D3D_DEVICE, 0x49698A8)     // ID3D11Device*

@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <d3d11.h>
 #include <intrin.h>
 
 // The thread that draws. The renderer (OFFSET_HALO4_PF_RENDER) sets up a view for each user, draws it, and puts it on
@@ -15,14 +16,17 @@ namespace Halo4::Entry::Extra {
     EntryFeature("Halo 4 extra players: views", OFFSET_HALO4_PV_SPLITSCREEN_TABLE, OFFSET_HALO4_PV_VIEWS,
                  OFFSET_HALO4_RENDER_VIEW_COUNT_RETURN, OFFSET_HALO4_RENDER_VIEWS_DONE_RETURN,
                  OFFSET_HALO4_RENDER_VIEW_COPY_RETURN,
-                 OFFSET_HALO4_PF_UPDATE_PLAYER_FRAME, OFFSET_HALO4_PV_VIEW_CAMERA, OFFSET_HALO4_PV_VIEW_PLACE,
+                 OFFSET_HALO4_PF_UPDATE_PLAYER_FRAME, OFFSET_HALO4_PF_VIEW_DRAW, OFFSET_HALO4_PV_VIEW_CAMERA, OFFSET_HALO4_PV_VIEW_PLACE,
                  OFFSET_HALO4_PV_VIEW_TARGET, OFFSET_HALO4_PV_VIEW_TEXTURES, OFFSET_HALO4_PV_VIEW_TEXTURE,
                  OFFSET_HALO4_PV_VIEW_TEXTURE_KEY, OFFSET_HALO4_PV_VIEW_TEXTURE_CHANGED,
                  OFFSET_HALO4_PF_RENDER_SETUP_1, OFFSET_HALO4_PF_RENDER_SETUP_2, OFFSET_HALO4_PF_VIEW_TO_SCREEN_1,
                  OFFSET_HALO4_PF_VIEW_TO_SCREEN_2, OFFSET_HALO4_PF_VIEW_TO_SCREEN_3,
                  OFFSET_HALO4_PF_VIEW_TO_SCREEN_4, OFFSET_HALO4_PF_VIEW_TO_SCREEN_5,
                  OFFSET_HALO4_PF_VIEW_TO_SCREEN_6, OFFSET_HALO4_PF_UPLOAD_CONSTANT, OFFSET_HALO4_PF_FILL_RECT,
-                 OFFSET_HALO4_PV_SCREEN_SIZE);
+                 OFFSET_HALO4_PV_SCREEN_SIZE, OFFSET_HALO4_PV_HIDDEN_WALLS, OFFSET_HALO4_PV_HIDDEN_LIGHTS,
+                 OFFSET_HALO4_PV_VIEW_NEEDS, OFFSET_HALO4_PF_QUERY_NEW, OFFSET_HALO4_PF_EXPOSURE_ADAPT,
+                 OFFSET_HALO4_PF_EXPOSURE_KEEP, OFFSET_HALO4_PF_EXPOSURE_COPY, OFFSET_HALO4_PF_SURFACE,
+                 OFFSET_HALO4_PV_EXPOSURE_COPY_ID, OFFSET_HALO4_PV_POINTERS, OFFSET_HALO4_PV_D3D_DEVICE);
     static const bool s_part = Part(entry_feature_offsets);
 
     constexpr int kViewSize = 0xAD0, kViewFirst = 0x389, kViewPlace = 0x468;
@@ -67,6 +71,33 @@ namespace Halo4::Entry::Extra {
         return true;
     }
 
+    constexpr int kNeeds = 0, kNeedsUser = 4, kNeeded = 0xC;
+    constexpr int kLightSets = 1, kLightEntries = 0x400;
+    constexpr int kExposureSize = 0x3BC, kExposureNext = 0x200;
+
+    // A surface is a view of its texture, as a number of four bytes: which 4 GB, and where in them.
+    static ID3D11Resource* TextureOf(const int* surface) {
+        unsigned number = *surface;
+        auto view = (ID3D11View*)(At<unsigned char*>(OFFSET_HALO4_PV_POINTERS)[number >> 28] + number * 4ull);
+        ID3D11Resource* texture = nullptr;
+        if (view) view->GetResource(&texture);
+        return texture;
+    }
+}
+
+#define EXTRA_D3D_DEVICE OFFSET_HALO4_PV_D3D_DEVICE
+#define EXTRA_HIDDEN_WALLS OFFSET_HALO4_PV_HIDDEN_WALLS
+#define EXTRA_HIDDEN_LIGHTS OFFSET_HALO4_PV_HIDDEN_LIGHTS
+#define EXTRA_VIEW_NEEDS OFFSET_HALO4_PV_VIEW_NEEDS
+#define EXTRA_QUERY_NEW OFFSET_HALO4_PF_QUERY_NEW
+#define EXTRA_EXPOSURE_ADAPT OFFSET_HALO4_PF_EXPOSURE_ADAPT
+#define EXTRA_EXPOSURE_KEEP OFFSET_HALO4_PF_EXPOSURE_KEEP
+#define EXTRA_EXPOSURE_COPY OFFSET_HALO4_PF_EXPOSURE_COPY
+#define EXTRA_SURFACE OFFSET_HALO4_PF_SURFACE
+#define EXTRA_COPY_ID OFFSET_HALO4_PV_EXPOSURE_COPY_ID
+#include "mcc/module/entry/blam/extra/Views.inl"
+
+namespace Halo4::Entry::Extra {
     // ---- drawing
 
     // The renderer asks once a frame, before it sets the views up. (Others do at any time.)
@@ -152,9 +183,11 @@ namespace Halo4::Entry::Extra {
         static Bank s_own;
         auto data = Data();
         Save(data, s_own);
+        Memory::Ready();
         for (int first = 0; first < s_extras; first += kUsers) {
             t_bank = first / kUsers;
             Load(data, s_banks[t_bank]);
+            Kept kept(data);
             for (int extra = first; extra < s_extras && extra < first + kUsers; ++extra) DrawExtra(data, extra);
         }
         t_bank = -1;

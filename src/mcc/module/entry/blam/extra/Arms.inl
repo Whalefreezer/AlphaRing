@@ -2,7 +2,7 @@
 //   kGenerationSize, kPoses        the store of the last ticks' poses: the size of a tick's, and where the users' are in it
 //   kSwaySize, kSwayNode           a user's part of what's after them, and where in that the arms' pull on the camera is
 //   bool InTick(GameData data)     a tick is running
-//   EXTRA_INTERPOLATION, _INTERPOLATE, _NODE_BLEND, _FP_POSE, _FP_SWAY, _FP_EVENT, _FP_HIDE, _FP_OBJECT_GONE   offsets
+//   EXTRA_INTERPOLATION, _NODE_BLEND, _FP_POSE, _FP_SWAY, _FP_EVENT, _FP_HIDE, _FP_OBJECT_GONE   offsets; EXTRA_INTERPOLATE   whether it does, from `data`
 
 #include <cstring>
 
@@ -58,7 +58,7 @@ namespace EXTRA_NAMESPACE {
     static bool Between(const unsigned char*& from, const unsigned char*& to, float& t) {
         auto data = Data();
         auto which = data[SlotTick];
-        if (!*At<char>(EXTRA_INTERPOLATE) || InTick(data) || which[0] >= kGenerations || which[1] >= kGenerations)
+        if (!EXTRA_INTERPOLATE || InTick(data) || which[0] >= kGenerations || which[1] >= kGenerations)
             return false;
         from = s_theirs[t_bank][which[1]], to = s_theirs[t_bank][which[0]], t = *(float*)(which + 4);
         return true;
@@ -120,8 +120,9 @@ namespace EXTRA_NAMESPACE {
         if (!ran || Holds(data[SlotArms], id, weapon)) run();
     }
 
-    EXTRA_ENTRY(entry_event, EXTRA_FP_EVENT, void, fp_event, int unit, int what, int event, int hand) {
-        InHolders(unit, false, [&] { ((fp_event_t)entry_event.m_pOriginal)(unit, what, event, hand); });
+    EXTRA_ENTRY(entry_event, EXTRA_FP_EVENT, void, fp_event, int unit, int what, int event, int hand,
+               __int64 more) { // (some games' have a fifth)
+        InHolders(unit, false, [&] { ((fp_event_t)entry_event.m_pOriginal)(unit, what, event, hand, more); });
     }
 
     EXTRA_ENTRY(entry_hide, EXTRA_FP_HIDE, void, fp_hide, int unit, bool hide) {

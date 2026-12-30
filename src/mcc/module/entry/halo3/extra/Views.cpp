@@ -77,7 +77,8 @@ namespace Halo3::Entry::Extra {
         return true;
     }
 
-    constexpr int kNeeds = 4, kNeedsUser = 0;
+    constexpr int kNeeds = 4, kNeedsUser = 0, kNeeded = 0x10;
+    constexpr int kLightSets = kUsers, kLightEntries = 0x100;
     constexpr int kExposureSize = 0x368, kExposureNext = 0x110;
 }
 

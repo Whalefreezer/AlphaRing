@@ -1,8 +1,11 @@
 // Part of a game's extra/Views.cpp, after its Extra.h. That gives:
-//   kNeeds, kNeedsUser             where in EXTRA_VIEW_NEEDS what the last view needs is, and its user; each user's are at +0x10
+//   kNeeds, kNeedsUser, kNeeded    where in EXTRA_VIEW_NEEDS what the last view needs is, its user, and each user's
+//   kLightSets, kLightEntries      the memory of hidden lights: one for each user or one for all, and for how many
 //   kExposureSize, kExposureNext   a user's part of the state in SlotExposure, and where the next frame's number is in it
 //   EXTRA_D3D_DEVICE, _HIDDEN_WALLS, _HIDDEN_LIGHTS, _VIEW_NEEDS, _QUERY_NEW, _TEXTURE_READABLE,
 //   _EXPOSURE_ADAPT, _EXPOSURE_KEEP   offsets
+//   or, where the game keeps the readable copy with its texture, for _TEXTURE_READABLE: EXTRA_COPY_ID (what it's kept
+//   under), _EXPOSURE_COPY (makes it), _SURFACE (a surface by number), ID3D11Resource* TextureOf(const int* surface)
 //
 // The thread that draws: while a bank's views are drawn, a Kept lives.
 
@@ -22,11 +25,11 @@ namespace EXTRA_NAMESPACE {
     namespace Memory {
         constexpr int kEntries = 0xFFD, kEntrySize = 16, kKeysSize = kEntries * 4; // the walls: entries with their query,
         constexpr int kWalls = 0x147CC; // who has each (FFFFFFFF: free), a bit for each entry a user has, how many
-        constexpr int kLights = 0x2C08; // a user's: how many, entries of 0x28 bytes, two tables of indices
-        constexpr int kLightEntries = 0x100, kLightEntrySize = 0x28;
+        constexpr int kLightEntrySize = 0x28, kTable = kLightEntries * 2;
+        constexpr int kTables = 8 + kLightEntries * kLightEntrySize, kLights = kTables + 2 * kTable; // how many, entries, two tables of indices
         struct Set {
             alignas(16) unsigned char walls[kWalls];
-            alignas(16) unsigned char lights[kUsers][kLights];
+            alignas(16) unsigned char lights[kLightSets][kLights];
             int needs, user, needed[kUsers]; // what the last view drew needs, whose that was; each user's
         };
         static Set s_sets[kBanks];
@@ -38,7 +41,7 @@ namespace EXTRA_NAMESPACE {
             swap(set.walls, sizeof(set.walls), At<unsigned char>(EXTRA_HIDDEN_WALLS));
             swap(set.lights[0], sizeof(set.lights), At<unsigned char>(EXTRA_HIDDEN_LIGHTS));
             std::swap(set.needs, *At<int>(EXTRA_VIEW_NEEDS, kNeeds)), std::swap(set.user, *At<int>(EXTRA_VIEW_NEEDS, kNeedsUser));
-            std::swap_ranges(set.needed, set.needed + kUsers, At<int>(EXTRA_VIEW_NEEDS, 0x10));
+            std::swap_ranges(set.needed, set.needed + kUsers, At<int>(EXTRA_VIEW_NEEDS, kNeeded));
         }
 
         // Outside of a swap. As the game does when it has a new device; the queries stay for as long as that.
@@ -56,7 +59,7 @@ namespace EXTRA_NAMESPACE {
                 for (auto& lights : set.lights) {
                     *(int*)lights = 0;
                     for (int i = 0; i < kLightEntries; ++i) new_query(lights + i * kLightEntrySize + 0x10);
-                    memset(lights + 0x2808, 0, 0x200), memset(lights + 0x2A08, 0xFF, 0x200);
+                    memset(lights + kTables, 0, kTable), memset(lights + kTables + kTable, 0xFF, kTable);
                 }
                 set.needs = set.user = 0, memset(set.needed, 0, sizeof(set.needed));
             }
@@ -70,15 +73,19 @@ namespace EXTRA_NAMESPACE {
     // for four views, not for six. So what is kept for reading is the view's own: three for each.
     namespace Exposure {
         constexpr int kSize = kExposureSize, kNext = kExposureNext, kFrames = 3;
-        static ID3D11Texture2D* s_own[1 + kBanks][kUsers][kFrames];
+#ifdef EXTRA_TEXTURE_READABLE
+        using Copy = ID3D11Texture2D;
+#else
+        using Copy = IUnknown; // the game's own holder of it, which hangs on the texture
+#endif
+        static Copy* s_own[1 + kBanks][kUsers][kFrames];
         static ID3D11Device* s_device = nullptr;
         static unsigned char s_kept[kBanks][kUsers * kSize]; // the game keeps the rest of it in its state, for four
         static bool s_has_kept[kBanks];
 
-        static thread_local ID3D11Texture2D** s_slot = nullptr; // while Adapt or Keep runs: the view's own
-        static thread_local bool s_keeps = false;
+        static thread_local Copy** s_slot = nullptr; // while Adapt or Keep runs: the view's own
 
-        static ID3D11Texture2D** Slot(unsigned char* exposure) {
+        static Copy** Slot(unsigned char* exposure) {
             if (Device() != s_device) {
                 for (auto& bank : s_own) for (auto& user : bank) for (auto& texture : user)
                     if (texture) texture->Release(), texture = nullptr;
@@ -89,6 +96,9 @@ namespace EXTRA_NAMESPACE {
             return at >= 0 && at < kUsers * kSize && next >= 0 && next < kFrames ?
                    &s_own[1 + t_bank][at / kSize][next] : nullptr;
         }
+
+#ifdef EXTRA_TEXTURE_READABLE
+        static thread_local bool s_keeps = false;
 
         EXTRA_ENTRY(entry_readable, EXTRA_TEXTURE_READABLE, ID3D11Resource*, texture_readable, void* texture) {
             auto theirs = ((texture_readable_t)entry_readable.m_pOriginal)(texture);
@@ -113,6 +123,49 @@ namespace EXTRA_NAMESPACE {
             ((exposure_keep_t)entry_keep.m_pOriginal)(exposure, surface);
             s_slot = nullptr;
         }
+#else
+        // The view's own holder hangs on the texture while the game copies to it, or reads it.
+        template <class F> static void With(const int* surface, F&& run) {
+            ID3D11Resource* texture = s_slot ? TextureOf(surface) : nullptr;
+            if (!texture) return run();
+            auto& id = *At<GUID>(EXTRA_COPY_ID);
+            const auto get = [&] {
+                IUnknown* held = nullptr;
+                UINT size = sizeof(held);
+                texture->GetPrivateData(id, &size, &held);
+                return held; // ours to let go of
+            };
+            auto theirs = get();
+            texture->SetPrivateDataInterface(id, *s_slot);
+            run();
+            if (*s_slot) (*s_slot)->Release();
+            *s_slot = get(); // the first time, the game has made it
+            texture->SetPrivateDataInterface(id, theirs);
+            if (theirs) theirs->Release();
+            texture->Release();
+        }
+
+        EXTRA_ENTRY(entry_copy, EXTRA_EXPOSURE_COPY, void, exposure_copy, int* surface) {
+            With(surface, [&] { ((exposure_copy_t)entry_copy.m_pOriginal)(surface); });
+        }
+
+        EXTRA_ENTRY(entry_adapt, EXTRA_EXPOSURE_ADAPT, void, exposure_adapt, void* settings, unsigned char* exposure,
+                   unsigned flags, float a, float b, float c, float d) {
+            s_slot = Slot(exposure);
+            int number = s_slot ? *(int*)(exposure + kNext - kFrames * 4 - 4 + *(int*)(exposure + kNext) * 4) : kNone, surface = 0;
+            if (number == kNone) s_slot = nullptr;
+            else Call(EXTRA_SURFACE, (int*)&surface, number);
+            With(&surface, [&] { ((exposure_adapt_t)entry_adapt.m_pOriginal)(settings, exposure, flags, a, b, c, d); });
+            s_slot = nullptr;
+        }
+
+        EXTRA_ENTRY(entry_keep, EXTRA_EXPOSURE_KEEP, int, exposure_keep, int from, unsigned char* exposure, int to, int to_too, bool keeps) {
+            s_slot = Slot(exposure);
+            int result = ((exposure_keep_t)entry_keep.m_pOriginal)(from, exposure, to, to_too, keeps);
+            s_slot = nullptr;
+            return result;
+        }
+#endif
     }
 
     // What the renderer keeps of a bank's users, in place of the four's. (Memory::Ready() before the first.)

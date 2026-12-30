@@ -70,7 +70,8 @@ namespace HaloReach::Entry::Extra {
         return true;
     }
 
-    constexpr int kNeeds = 0, kNeedsUser = 8;
+    constexpr int kNeeds = 0, kNeedsUser = 8, kNeeded = 0x10;
+    constexpr int kLightSets = kUsers, kLightEntries = 0x100;
     constexpr int kExposureSize = 0x334, kExposureNext = 0x200;
 }
 
