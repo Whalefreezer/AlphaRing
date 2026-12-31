@@ -9,6 +9,9 @@
 #include "mcc/network/Network.h"
 #include "mcc/splitscreen/Splitscreen.h"
 
+#ifdef ALPHARING_TEST
+namespace LabGames { void Initialize(); }
+#endif
 namespace MCC {
     static bool* bIsInGame;
     static float (__fastcall* deltaTime)(long long qpc);
@@ -64,6 +67,9 @@ namespace MCC {
 
         LOG_DEBUG("MCC: initialized DeviceManager");
 
+#ifdef ALPHARING_TEST
+        LabGames::Initialize();
+#endif
         if (!Module::Initialize())
         {
             LOG_ERROR("MCC: failed to initialize Module");
