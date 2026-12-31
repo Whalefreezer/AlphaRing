@@ -1,13 +1,13 @@
 # Progress: testable build (31 Dec 2026)
 
-**Installed now: `nine-0194b2b6f049`.** One screen, this many players in multiplayer, joining like anyone else:
+**Installed now: `nine-165294b387ab`.** One screen, this many players in multiplayer (ODST: Firefight), joining like anyone else:
 
 | Game | State |
 | --- | --- |
 | Halo 3, Halo: Reach, Halo 4, Halo 2 Anniversary | **works**, nine players |
-| Halo: CE | **partly**: four players (there was one). Five to nine need work of their own, it's an older engine |
+| Halo 3: ODST Firefight | **works**, nine players. MCC's report after the game lists eight of them |
+| Halo: CE | **partly**: four players. More looks possible in classic graphics, as a [project of its own](docs/EXTRA_PLAYERS.md#halo-ce-past-four-players) |
 | Halo 2 (classic) | **partly**: four players, as before; the same |
-| Halo 3: ODST Firefight | **blocked**: ODST isn't installed. Its engine is Halo 3's, so it should be the easiest once it is |
 
 Limits, how it works, and how to carry it to MCC updates and other games: [`docs/EXTRA_PLAYERS.md`](docs/EXTRA_PLAYERS.md).
 
