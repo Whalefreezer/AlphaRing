@@ -279,4 +279,10 @@ const OffsetPatterns kHalo1Patterns[] = {
     {&OFFSET_HALO1_PV_GAME_ENGINE, 0x2e9f820, Data, {
         Rel("C1 E8 02 24 01 75 ?? 48 83 3D ?? ?? ?? ?? 00 75 ?? B8 01 00 00 00", 0xa, 0xf, 0x0),
         Rel("48 8B 05 ?? ?? ?? ?? 48 85 C0 74 ?? 48 8B 40 10 48 85 C0 74 ?? FF D0", 0x3, 0x7, 0x0)}},
+    {&OFFSET_HALO1_PF_WRITE_PLAYER_RESULTS, 0xaf89b0, Code, {
+        At("48 89 5C 24 20 55 56 57 41 54 41 55 41 56 41 57 48 83 EC 70 0F 29 74 24 60", 0x0),
+        Rel("88 44 24 20 E8 ?? ?? ?? ?? FF C7 48 8D 5B 0C 3B 3D ?? ?? ?? ?? 7C ?? 89 35", 0x5, 0x9, 0x0)}},
+    {&OFFSET_HALO1_PF_PLAYER_XBOX_ID, 0xaf4c34, Code, {
+        At("40 53 48 83 EC 20 48 8B D9 E8 ?? ?? ?? ?? 45 33 D2 48 63 C8", 0x0),
+        Rel("E8 ?? ?? ?? ?? 41 B9 0A 00 00 00 48 8B D3 48 8B C8 45 8D 41 0A", 0x1, 0x5, 0x0)}},
 };

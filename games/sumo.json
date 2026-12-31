@@ -1,0 +1,8 @@
+{
+  "name": "Sumo",
+  "by": "Bungie",
+  "game": "halo3",
+  "map": "sandbox_sumogrande_012.mvar",
+  "mode": "team_sumo_010.bin",
+  "players": [4, 12]
+}

@@ -1,0 +1,8 @@
+{
+  "name": "Jurassic Race",
+  "game": "halo2a",
+  "map": "h2a_race_awash_jurassic.mvar",
+  "mode": "h2a_ffa_race_mongoose_3laps.bin",
+  "players": [2, 12],
+  "how": "Three laps on quad bikes, everyone for themselves."
+}

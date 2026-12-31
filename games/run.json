@@ -1,0 +1,9 @@
+{
+  "name": "RUN",
+  "by": "ShortkidPena",
+  "game": "reach",
+  "map": "hr_forgeWorld_miniGame_run.mvar",
+  "mode": "hr_ffa_miniGame_run.bin",
+  "players": [4, 16],
+  "how": "Zombies chase, humans run. Whoever they catch joins them."
+}

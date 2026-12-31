@@ -7,6 +7,7 @@
 #include "input/Input.h"
 #include "mcc/CGameManager.h"
 #include "mcc/CGameGlobal.h"
+#include "mcc/games/Games.h"
 #include "mcc/module/CModule.h"
 #include "mcc/module/patch/PatchConfig.h"
 #include "mcc/hud/Hud.h"
@@ -46,8 +47,8 @@ namespace AlphaRing::MenuSettings {
     // stop reading before it, so either can open the other's file. "ARSP"; append fields only, and raise the version.
     static constexpr uint32_t k_extraMagic = 0x50535241;
     // 1: hot join, then each of the first four players' species and HUD; 2 added the seats beyond the first four, which
-    // every block before this one has no room for, and the controllers beyond XInput's four
-    static constexpr uint32_t k_extraVersion = 2;
+    // every block before this one has no room for, and the controllers beyond XInput's four; 3 the vote after a game
+    static constexpr uint32_t k_extraVersion = 3;
 
     // In the file, "no controller" for one of the first four players: other builds know controllers 0 to 3 only.
     static constexpr int k_fileNoPad = 4;
@@ -344,6 +345,7 @@ namespace AlphaRing::MenuSettings {
             WriteString(os, s_playerNames[i]);
             WriteSpeciesAndHud(os, i);
         }
+        Write(os, (uint8_t)MCC::Games::VoteAfter());
     }
 
     // A finite number in range, else what it was.
@@ -419,6 +421,7 @@ namespace AlphaRing::MenuSettings {
             }
             MakeSafe(s_state, i);
         }
+        if (version >= 3 && Read(is, flag)) MCC::Games::SetVoteAfter(flag != 0);
     }
 
     // `version` 0 is a file from before the menus were united.

@@ -1,0 +1,9 @@
+{
+  "name": "Grifball",
+  "by": "runNOKYARDrun",
+  "game": "halo3",
+  "map": "grifball_agla_foundry_012.mvar",
+  "mode": "grifball_010.bin",
+  "players": [2, 8],
+  "how": "Two teams with hammers and swords. Carry the bomb to the other team's goal. Whoever has it is tough, but a target."
+}

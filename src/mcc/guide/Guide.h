@@ -5,7 +5,8 @@
 // The splitscreen menus, in the look of the Xbox 360's blades. Every controller answers for its own player only:
 //
 // - The Players screen (Seats): everyone's seat side by side, over the whole screen. Any controller opens it with the
-//   menu combo at MCC's menus, F4 anywhere. A free controller joins with A. More blades: Screen, Controls, Advanced.
+//   menu combo at MCC's menus, F4 anywhere. A free controller joins with A. More blades: Games (GamesPage.h),
+//   Screen, Controls, Advanced.
 // - The personal blade: in a game the menu combo opens a player's own settings in their own view, and the others play
 //   on.
 // - The prompt: in a game a controller nobody plays with is offered to drop in with A, or to take over from a player

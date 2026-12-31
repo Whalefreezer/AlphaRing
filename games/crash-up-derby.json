@@ -1,0 +1,9 @@
+{
+  "name": "Crash-Up Derby",
+  "by": "Darth Human",
+  "game": "reach",
+  "map": "hr_forgeWorld_miniGame_crashUpDerby.mvar",
+  "mode": "hr_ffa_miniGame_rentACar.bin",
+  "players": [4, 16],
+  "how": "Warthogs high up, with pits and mines. Push the others off. The last one driving wins."
+}

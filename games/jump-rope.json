@@ -1,0 +1,9 @@
+{
+  "name": "Jump Rope",
+  "by": "Darth Human",
+  "game": "reach",
+  "map": "hr_forgeWorld_miniGame_jumpRope.mvar",
+  "mode": "hr_ffa_miniGame_jumpRope.bin",
+  "players": [4, 16],
+  "how": "Humans stand on the rope and jump over what comes at them. Zombies pick a vehicle and drive."
+}

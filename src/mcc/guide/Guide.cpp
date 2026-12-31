@@ -3,6 +3,8 @@
 
 #include "Blades.h"
 #include "Draw.h"
+#include "GamesPage.h"
+#include "Parts.h"
 #include "PlayerRows.h"
 
 #include "common.h"
@@ -44,10 +46,9 @@ namespace MCC::Guide {
 
     // ---------------------------------------------------------------- sounds
 
-    enum Sound { SndOpen, SndClose, SndMove, SndPage, SndSelect, SndDenied, kSounds };
     static Mix_Chunk* s_sounds[kSounds];
 
-    static void Play(Sound sound) { Mix_PlayChannel(-1, s_sounds[sound], 0); }
+    void Play(Sound sound) { Mix_PlayChannel(-1, s_sounds[sound], 0); }
 
     void Initialize() {
         const auto load = [](const void* data, int size) { return Mix_LoadWAV_RW(SDL_RWFromConstMem(data, size), 1); };
@@ -61,31 +62,7 @@ namespace MCC::Guide {
 
     // ---------------------------------------------------------------- the controllers, and the keyboard as one more
 
-    // A direction held: one step at once, then repeated steps while held.
-    struct Repeat {
-        int dir = 0;
-        ULONGLONG at = 0;
-        int Step(int held, ULONGLONG now) {
-            int step = 0;
-            if (held != dir) { step = held; at = now + 380; }
-            else if (held && now >= at) { step = held; at = now + 90; }
-            dir = held;
-            return step;
-        }
-    };
-
-    struct Pad {
-        bool connected = false, arrived = false; // arrived: connected since the last frame
-        WORD held = 0, pressed = 0, released = 0;
-        int x = 0, y = 0;         // steps this frame, repeats included
-        int push = 0;             // left/right newly pushed this frame, no repeats
-        ULONGLONG b_down = 0;     // B's press the seat acts on, 0 once used
-        ULONGLONG lost_at = 0;    // when it was last there
-        Repeat rx, ry;
-    };
-
     // The keyboard plays player 1's part while the Players screen is open.
-    static constexpr int kKeyboard = kMaxPads;
     static Pad s_pads[kMaxPads + 1];
 
     static void Feed(Pad& pad, WORD buttons, int x, int y, ULONGLONG now) {
@@ -144,7 +121,7 @@ namespace MCC::Guide {
 
     // ---------------------------------------------------------------- state
 
-    enum Page { PagePlayers, PageScreen, PageControls, PageAdvanced, kPages };
+    enum Page { PagePlayers, PageGames, PageScreen, PageControls, PageAdvanced, kPages };
 
     // What a player is doing with their own settings: on their seat, or in the blade in their view.
     struct Personal {
@@ -188,7 +165,7 @@ namespace MCC::Guide {
         s_seats_open = s_open;
     }
 
-    static void Notice(std::string text) {
+    void Notice(std::string text) {
         s_notice = std::move(text);
         s_notice_at = GetTickCount64();
         Play(SndDenied);
@@ -198,12 +175,12 @@ namespace MCC::Guide {
         for (auto& p : s_personal) p = {};
     }
 
-    static void OpenSeats() {
+    static void OpenSeats(int page = PagePlayers) {
         ClosePersonal();
         AlphaRing::Global::Global()->show_imgui = false;
         s_open = true;
         s_opened = GetTickCount64();
-        s_page = PagePlayers;
+        s_page = s_page_before = page;
         s_row = 0;
         s_notice.clear();
         Play(SndOpen);
@@ -396,8 +373,15 @@ namespace MCC::Guide {
             int seat = SeatOfPad(i);
             bool own = seat >= 0 && s_page == PagePlayers && s_personal[seat].open;
 
-            if (pad.pressed & XINPUT_GAMEPAD_START) return CloseAll();
             if (pad.pressed && seat >= 0) s_personal[seat].flash = now;
+            if (s_page == PageGames) {
+                switch (GamesPage::Input(i, seat, pad, now)) {
+                    case GamesPage::Did::Nothing: break;
+                    case GamesPage::Did::Something: continue;
+                    case GamesPage::Did::Close: return CloseAll();
+                }
+            }
+            if (pad.pressed & XINPUT_GAMEPAD_START) return CloseAll();
             if (own) {
                 if (pad.pressed & (XINPUT_GAMEPAD_B | XINPUT_GAMEPAD_Y)) {
                     s_personal[seat].open = false;
@@ -415,6 +399,7 @@ namespace MCC::Guide {
                 continue;
             }
 
+            if (s_page == PageGames) continue;
             if (s_page == PagePlayers) {
                 if (seat < 0) {
                     if (pad.pressed & XINPUT_GAMEPAD_A) {
@@ -569,7 +554,15 @@ namespace MCC::Guide {
         ReadPads(now);
         ReadKeyboard(now, s_open);
 
-        bool combo = false;
+        // a game of the Games blade is on its way, or over: its page, whatever else shows
+        switch (GamesPage::Update(now, s_open && s_page == PageGames)) {
+            case GamesPage::Wants::Open: OpenSeats(PageGames); break;
+            case GamesPage::Wants::Close: if (s_open) CloseAll(); break;
+            case GamesPage::Wants::Nothing: break;
+        }
+
+        bool combo = GamesPage::Busy(); // it stays until the game runs
+        if (combo) SeatsInput(now);
         for (int i = 0; i < kMaxPads && !combo; ++i) {
             auto& pad = s_pads[i];
             if (Combo(pad, g_menuConfig.debugComboMask)) {
@@ -614,21 +607,20 @@ namespace MCC::Guide {
 
     // ---------------------------------------------------------------- drawing
 
-    static float Ease(ULONGLONG since, ULONGLONG now, float time) {
+    float Ease(ULONGLONG since, ULONGLONG now, float time) {
         float t = std::clamp((now - since) / time, 0.0f, 1.0f);
         return 1.0f - (1.0f - t) * (1.0f - t) * (1.0f - t);
     }
 
-    static ImU32 SeatColor(int seat) {
+    ImU32 SeatColor(int seat) {
         int color = Settings::State().playerColors[seat].colors[0];
         return defaultColors[std::clamp(color, 0, (int)std::size(defaultColors) - 1)];
     }
 
-    static const Draw::Gradient& TeamFill(int team) { return team ? Draw::kBlue : Draw::kRed; }
+    const Draw::Gradient& TeamFill(int team) { return team ? Draw::kBlue : Draw::kRed; }
 
     // Button hints in a line, centered on `x`: {"LB RB", "Blades"} draws two buttons.
-    struct Hint { const char* buttons; const char* label; };
-    static float Hints(ImDrawList* dl, float x, float y, float size, float max_width, ImU32 color,
+    float Hints(ImDrawList* dl, float x, float y, float size, float max_width, ImU32 color,
                        const std::vector<Hint>& hints, bool centered) {
         const auto split = [](const std::string& s) {
             std::vector<std::string> out;
@@ -975,6 +967,7 @@ namespace MCC::Guide {
     }
 
     static std::string Subtitle() {
+        if (s_page == PageGames && GamesPage::Title() != "Games") return ""; // that page is about one game
         if (!MCC::IsInGame()) {
             int seats = Split::Seats(), free = kMaxSeats - seats;
             std::string playing = std::to_string(seats) + " playing \xC2\xB7 ";
@@ -987,9 +980,6 @@ namespace MCC::Guide {
         return std::string(game >= 0 && game < (int)std::size(kGames) ? kGames[game] : "In a game") + " \xC2\xB7 the game keeps running";
     }
 
-    // The buttons as the dashboard placed them: Y over X at the left of the bottom band, B over A at the right, the
-    // rest in between.
-    struct Buttons { Hint y{}, x{}, b{}, a{}; std::vector<Hint> middle; };
     static void DrawButtons(ImDrawList* dl, const Box& footer, float size, const Buttons& buttons) {
         constexpr ImU32 kWhite = IM_COL32(252, 253, 250, 255);
         float gap = size * 0.2f, lean = size * 0.55f;
@@ -1015,11 +1005,11 @@ namespace MCC::Guide {
         float in = Ease(s_opened, now, 320.0f), spare = (display.x / u - 1920.0f) * 0.5f;
         int start = dl->VtxBuffer.Size;
 
-        static constexpr const char* kTitles[kPages] = {"Players", "Screen", "Controls", "Advanced"};
+        static constexpr const char* kTitles[kPages] = {"Players", "Games", "Screen", "Controls", "Advanced"};
         Draw::Blades blades;
         blades.area = {0, 0, display.x, display.y};
-        blades.tabs = {{"players", &Draw::kGamesGreen}, {"screen", &Draw::kLiveOrange},
-                       {"controls", &Draw::kMediaBlue}, {"advanced", &Draw::kSystemPurple}};
+        blades.tabs = {{"players", &Draw::kGamesGreen}, {"games", &Draw::kLiveOrange}, {"screen", &Draw::kMediaBlue},
+                       {"controls", &Draw::kSystemPurple}, {"advanced", &Draw::kGraphite}};
         blades.open = s_page;
         blades.before = s_page_before;
         blades.turn = s_turned > s_opened ? Ease(s_turned, now, 280.0f) : 1.0f;
@@ -1031,13 +1021,14 @@ namespace MCC::Guide {
 
         int content = dl->VtxBuffer.Size;
         float hx = page.header.x, base = page.header.y + 52 * u;
-        float hw = Draw::Engraved(dl, hx, base, 50 * u, kTitles[s_page]);
+        float hw = Draw::Engraved(dl, hx, base, 50 * u, s_page == PageGames ? GamesPage::Title() : kTitles[s_page]);
         float sw = Draw::Engraved(dl, page.header.r(), base + 17 * u, 29 * u, Subtitle(), Draw::Right);
-        constexpr const char* kHelp[kPages] = {"Pick up a controller and press A", "For everyone",
+        constexpr const char* kHelp[kPages] = {"Pick up a controller and press A", "", "For everyone",
                                                "Pick a layout for yourself", ""};
         bool notice = !s_notice.empty() && now - s_notice_at < 4000;
         bool one_team = s_page == PagePlayers && !MCC::IsInGame() && Split::Seats() > 1 && OnOneTeam();
         std::string help = notice ? s_notice : one_team ? "Everyone is on one team: a team match would end as it starts"
+                         : s_page == PageGames ? GamesPage::Help(now)
                          : s_page != PagePlayers ? kHelp[s_page] : MCC::IsInGame() ? "Changes happen straight away"
                          : Split::Seats() >= Split::MaxSeats() ? "Everyone's in" : kHelp[s_page];
         float room = page.header.w - hw - sw - 80 * u;
@@ -1049,6 +1040,7 @@ namespace MCC::Guide {
             Draw::Engraved(dl, hx + hw + 26 * u, base + 17 * u, 29 * u, help, Draw::Left, room);
         }
         if (s_page == PagePlayers) DrawPlayers(dl, page.body, u, now);
+        else if (s_page == PageGames) GamesPage::Render(dl, page.body, u, now);
         else if (s_page == PageScreen) DrawScreen(dl, page.body, u);
         else if (s_page == PageControls) DrawControls(dl, page.body, u);
         else DrawAdvanced(dl, page.body, u);
@@ -1060,12 +1052,14 @@ namespace MCC::Guide {
             buttons.b = {"B", "Hold to leave"};
             if (Split::Seats() < Split::MaxSeats()) buttons.a = {"A", "Join"};
             if (TeamsOffered()) buttons.middle.push_back({"<>", "Switch team"});
+        } else if (s_page == PageGames) {
+            buttons = GamesPage::Hints(now);
         } else {
             buttons.b = {"B", "Back"};
             if (s_page == PageScreen) buttons.middle.push_back({"<>", "Change"});
             else buttons.a = {"A", s_page == PageControls ? "Use this layout" : "Open"};
         }
-        buttons.middle.push_back({"START", MCC::IsInGame() ? "Back to game" : "Done"});
+        if (s_page != PageGames) buttons.middle.push_back({"START", MCC::IsInGame() ? "Back to game" : "Done"});
         DrawButtons(dl, page.footer, 44 * u, buttons);
         // what's on the page shows once its blade has nearly settled
         if (blades.turn < 1) Draw::Animate(dl, content, 0, std::max(0.0f, blades.turn * 2 - 1));

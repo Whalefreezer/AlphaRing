@@ -71,6 +71,7 @@
         static void __fastcall set_state(CGameManager* self, eState state);
         static void* __fastcall game_restart(CGameManager* self, int type, const char* reason);
         static char __fastcall game_setup(CGameManager* self, void* a2);
+        static __int64 __fastcall game_results(CGameManager* self, const void* results);
 
     public:
         struct FunctionTable {
@@ -81,9 +82,12 @@
             void* (__fastcall* game_restart)(CGameManager* self, int type, const char* reason);
             void (__fastcall* game_save)(CGameManager* self, CGameEngine::Item::Data* data, CGameEngine::eEventType type);
 
+            // 0x30: every game's results as a match ends (mcc/games/Results.cpp)
+            __int64 (__fastcall* game_results)(CGameManager* self, const void* results);
+
             // 0x50 Microsoft::Xbox::Telemetry::CELL* (__fastcall* Cell)();
 
-            char pad0[0xD0];
+            char pad0[0xC8];
 
             // 0x100
             char (__fastcall* game_setup)(CGameManager* self, void* a2);
@@ -132,6 +136,7 @@
         Microsoft::Xbox::Telemetry::CELL* cell;
     };
 
+static_assert(offsetof(CGameManager::FunctionTable, game_results) == 0x30);
 static_assert(offsetof(CGameManager::FunctionTable, get_hud_element_anchor) == 0x2F8);
 static_assert(offsetof(CGameManager::FunctionTable, get_hud_element_transform) == 0x300);
 static_assert(offsetof(CGameManager::FunctionTable, transform_hud_color) == 0x308);

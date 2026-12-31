@@ -1,0 +1,9 @@
+{
+  "name": "Speed Halo",
+  "by": "Darth Human",
+  "game": "reach",
+  "map": "hr_forgeWorld_miniGame_speed.mvar",
+  "mode": "hr_ffa_miniGame_speed.bin",
+  "players": [4, 16],
+  "how": "Runners race down a long covered runway. The first zombies only have grenades to stop them."
+}

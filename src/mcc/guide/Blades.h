@@ -18,6 +18,8 @@ namespace MCC::Guide::Draw {
                               IM_COL32(140, 200, 246, 255), IM_COL32(22, 78, 138, 255), IM_COL32(100, 166, 222, 255)};
     constexpr Skin kSystemPurple{IM_COL32(168, 142, 212, 255), IM_COL32(152, 118, 218, 255), IM_COL32(180, 156, 222, 255),
                                  IM_COL32(204, 180, 252, 255), IM_COL32(88, 52, 152, 255), IM_COL32(168, 136, 226, 255)};
+    constexpr Skin kGraphite{IM_COL32(150, 160, 166, 255), IM_COL32(128, 140, 148, 255), IM_COL32(156, 164, 170, 255),
+                             IM_COL32(190, 202, 208, 255), IM_COL32(56, 66, 74, 255), IM_COL32(146, 158, 166, 255)};
 
     struct BladeTab { const char* name; const Skin* skin; };
 

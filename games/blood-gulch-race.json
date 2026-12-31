@@ -1,0 +1,8 @@
+{
+  "name": "Blood Gulch Race",
+  "game": "halo1",
+  "map": "Blood Gulch",
+  "mode": "32_race.bin",
+  "players": [2, 4],
+  "how": "Grab a vehicle and drive the lap through every marker."
+}

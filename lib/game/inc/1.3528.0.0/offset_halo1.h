@@ -111,3 +111,5 @@ DefOffset(OFFSET_HALO1_PF_HUD_CALCULATE_POINT, 0xB56A58) // (player, placement, 
 DefOffset(OFFSET_HALO1_PV_HUD_VIEWPORT_BOUNDS, 0x29AF2F0) // int16 top, left, bottom, right of the view being drawn
 DefOffset(OFFSET_HALO1_PV_HUD_DRAWING_PLAYER, 0x29AF2B8) // int16 local player whose HUD is being drawn
 DefOffset(OFFSET_HALO1_PV_GAME_ENGINE, 0x2E9F820) // void*, multiplayer's rules (Slayer, CTF...); null in a campaign
+DefOffset(OFFSET_HALO1_PF_WRITE_PLAYER_RESULTS, 0xAF89B0) // void (results, int player, player*, bool, char, short, char, short) - one player's part of what MCC gets after a match
+DefOffset(OFFSET_HALO1_PF_PLAYER_XBOX_ID, 0xAF4C34) // int64 (player*) - 0 for a split-screen player

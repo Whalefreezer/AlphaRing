@@ -1,0 +1,8 @@
+{
+  "name": "Dodgeball",
+  "by": "FlapjacksNsyrup",
+  "game": "halo3",
+  "map": "dodgeball_sandbox_012.mvar",
+  "mode": "dodgeball_010.bin",
+  "players": [2, 14]
+}

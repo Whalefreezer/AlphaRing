@@ -2,6 +2,7 @@
 
 #include "common.h"
 #include "input/Input.h"
+#include "mcc/games/Games.h"
 #include "mcc/mcc.h"
 #include "mcc/settings/MenuSettings.h"
 #include "log/MatchLog.h"
@@ -93,6 +94,7 @@ bool CGameManager::Initialize(CGameManager* mng) {
         {pGameManager->table->set_state, set_state, (void**)&ppOriginal.set_state},
         {pGameManager->table->game_restart, game_restart, (void**)&ppOriginal.game_restart},
         {pGameManager->table->game_setup, game_setup, (void**)&ppOriginal.game_setup},
+        {pGameManager->table->game_results, game_results, (void**)&ppOriginal.game_results},
         {pGameManager->table->get_hud_element_anchor, get_hud_element_anchor, (void**)&ppOriginal.get_hud_element_anchor},
         {pGameManager->table->get_hud_element_transform, get_hud_element_transform, (void**)&ppOriginal.get_hud_element_transform},
         {pGameManager->table->transform_hud_color, transform_hud_color, (void**)&ppOriginal.transform_hud_color},
@@ -301,4 +303,9 @@ char __fastcall CGameManager::game_setup(CGameManager* self, void* a2) {
         MATCH_LOG("game_setup: apply throttled");
     }
     return result;
+}
+
+__int64 CGameManager::game_results(CGameManager* self, const void* results) {
+    MCC::Games::OnResults(results);
+    return ppOriginal.game_results(self, results);
 }

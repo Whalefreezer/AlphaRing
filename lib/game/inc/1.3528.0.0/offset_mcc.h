@@ -12,6 +12,10 @@ DefOffset(OFFSET_MCC_PV_GAME_MANAGER, 0x3F7B190) /*0x3F76E50*/ // CGameManager, 
 DefOffset(OFFSET_MCC_PV_DEVICE_MANAGER, 0x4001B78) /*0x3FFFFF8*/ // CDeviceManager*
 DefOffset(OFFSET_MCC_PV_IS_IN_GAME, 0x4000B9F) /*0x3FFCAA7*/ // bool
 DefOffset(OFFSET_MCC_PV_GAME_GLOBAL, 0x4000BC8) /*0x3FFCAC0*/ // CGameGlobal*
+DefOffset(OFFSET_MCC_PF_LAUNCH, 0x1EF2B8) // (CGameGlobal*, block of 0x2BF58) - starts a game (mcc/games/Launch.cpp)
+DefOffset(OFFSET_MCC_PF_LAUNCH_EMPTY, 0x1E6330) // (block)
+DefOffset(OFFSET_MCC_PF_LAUNCH_FILL, 0x46BCC4) // (block, char) - fills in the session's players
+DefOffset(OFFSET_MCC_PF_TICK, 0x1F95F8) // called all the time on MCC's own thread, at the menus too
 
 DefOffset(OFFSET_MCC_WS_PF_MODULELOAD, 0x1DFD5C) /*0x42F168*/
 DefOffset(OFFSET_MCC_WS_PF_MODULEUNLOAD, 0x1E00C0) /*0x42F4CC*/

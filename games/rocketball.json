@@ -1,0 +1,8 @@
+{
+  "name": "Rocketball",
+  "game": "halo2",
+  "map": "Coagulation",
+  "mode": "19_rocketball.bin",
+  "players": [2, 4],
+  "how": "Hold the ball as long as you can. Everyone else has rockets."
+}
