@@ -28,11 +28,13 @@ namespace MCC::Splitscreen::Extra {
             s_pads[extra] = state.seats[seat].pad;
             auto own = CGameManager::get_profile(seat);
             auto look = CGameManager::get_profile(AlphaRing::MenuSettings::SharesPlayerOne(seat) ? 0 : seat);
+            auto profile = look->profile;
+            memcpy(profile.ServiceTag, own->profile.ServiceTag, sizeof(profile.ServiceTag)); // never player 1's
             auto& kept = s_settings[extra]; // written on this thread only
             wchar_t name[sizeof(kept.name) / sizeof(wchar_t)] = {};
             wcsncpy_s(name, own->name, _TRUNCATE);
             if (kept.version && kept.id == own->id && kept.team == state.seats[seat].team && !wcscmp(kept.name, name) &&
-                !memcmp(&kept.profile, &look->profile, sizeof(kept.profile)) &&
+                !memcmp(&kept.profile, &profile, sizeof(kept.profile)) &&
                 !memcmp(&kept.mapping, &look->mapping, sizeof(kept.mapping)))
                 continue;
             AcquireSRWLockExclusive(&s_lock);
@@ -40,7 +42,7 @@ namespace MCC::Splitscreen::Extra {
             kept.id = own->id;
             kept.team = state.seats[seat].team;
             memcpy(kept.name, name, sizeof(name));
-            memcpy(&kept.profile, &look->profile, sizeof(kept.profile));
+            memcpy(&kept.profile, &profile, sizeof(kept.profile));
             memcpy(&kept.mapping, &look->mapping, sizeof(kept.mapping));
             ReleaseSRWLockExclusive(&s_lock);
         }

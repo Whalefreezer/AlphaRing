@@ -41,7 +41,7 @@ static bool Initialize() {
 
 	LOG_INFO("Initialized input.");
 
-    // after Input::Init, which loads the cfg the controller profiles are seeded from
+    // after Input::Init, which loads the cfg the button layouts are seeded from
     AlphaRing::MenuSettings::Initialize();
 
     result = AlphaRing::Render::Initialize();

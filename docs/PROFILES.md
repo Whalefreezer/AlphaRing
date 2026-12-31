@@ -1,4 +1,9 @@
-# Local profiles: design
+# Local profiles
+
+**Built** (1 Jan 2027). What was tried, and what wasn't: [below](#tested).
+
+![Profile, settings and the letter grid on the Players screen](guide/profiles.jpg)
+![Choosing a profile in the middle of a match](guide/profile-in-game.jpg)
 
 Settings used to belong to a seat: "player 2's look speed". People don't stay on seats, though: they pick up whichever
 controller is nearest. A **profile** is a person, and their settings go where they go.
@@ -40,7 +45,7 @@ stay: they're outfits for one game, which anyone can put on.
 On the Players screen **X** opens your profile on your own seat. In a game it's the **profile** blade, left of settings,
 in your own view. Both work the same, for everyone at once:
 
-- **As a guest:** the profiles, last used first, and "New profile". Up/down and A.
+- **As a guest:** the profiles, those nobody is using first, and "New profile". Up/down and A.
 - **New profile:** a letter grid for the name, then one for the tag, which suggests itself from the name. Start is
   done, B goes back, X deletes a letter. The profile starts with the settings you have now.
 - **With a profile:** name, tag, usual team, change profile, play as a guest, delete (asks twice).
@@ -59,9 +64,11 @@ count already was.
 
 - Choosing in a game changes look speed, buttons, colours, armour, tag and HUD straight away, where that game already
   takes such a change. Spartan or Elite, and the name over your head, may wait for the next game.
-- **The team doesn't change in a running game.** The usual team counts when you sit down, and when you choose a profile at the menus.
+- **The team doesn't change in a running game.** The usual team counts when you choose a profile at the menus or change
+  it there, once the match is over if you chose in one, and when Halo starts.
 - Players five to nine get theirs through the same `Dress`, in every game that has them.
 - "Everyone the same as player 1" becomes "Guests the same as player 1". Someone with a profile chose their own.
+  A guest's tag stays their own too.
 - **Votes** show tags on the markers, seat numbers for guests. **Results** keep each player's name, tag and colour as
   they were when the match ended, so someone leaving or swapping afterwards doesn't rename a row.
 
@@ -93,3 +100,23 @@ at the end. AlphaRing v1.4.0 can still open it, and sees the guests.
 Nothing to do, and nothing changes by itself. What each seat has today becomes that seat's guest, player 1's included.
 Making a profile from there copies those settings into it and leaves the guest's as they were. No profile is made
 for anyone.
+
+## Tested
+With 2 to 9 virtual controllers, on 1 Jan 2027:
+
+- Making, renaming, deleting and leaving a profile, at the menus; making and choosing one in a match; a name that's taken.
+- Two people swapping in a running match, at the menus, and between seats five and seven of nine.
+- Someone leaving from the middle: everyone after them keeps their own profile.
+- A lost controller taken over by another, which gets the person too.
+- Names and tags in Halo 3, Reach, Halo 2 Anniversary, Halo 2 and CE; the tag in Halo 4. Results and votes.
+- Colours for player five in Reach and Halo 2 Anniversary. An Elite in Halo 3.
+- Seats, guests and profiles after a restart. A broken profile file: skipped, left alone, named in the log.
+
+Not tested: ODST and campaigns, typing on a real keyboard, armour pieces and HUD settings following a person into a
+game, v1.4.0 opening the new settings file, real controllers.
+
+## Good to know
+- Halo CE, 2 and 3 show the first three characters of a tag.
+- In a running Halo 3 match the scoreboard takes a new name at once, but the name over your head can stay the old one.
+- With five or more playing, the game's own "quit" message names its last player, not the one who left.
+- White looks brown on Halo 2 Anniversary's vehicles and scoreboard. It comes from the colour table, which is as it was.

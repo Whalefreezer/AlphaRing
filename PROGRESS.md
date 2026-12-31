@@ -1,6 +1,6 @@
 # Progress: testable build (1 Jan 2027)
 
-**Installed now: `games-db3ae1a2e23b`.** One screen, this many players in multiplayer (ODST: Firefight), joining like anyone else:
+**Installed now: `profiles-b21d4ac5b784`.** One screen, this many players in multiplayer (ODST: Firefight), joining like anyone else:
 
 | Game | State |
 | --- | --- |
@@ -9,7 +9,12 @@
 | Halo: CE | **partly**: four players. More looks possible in classic graphics, as a [project of its own](docs/EXTRA_PLAYERS.md#halo-ce-past-four-players) |
 | Halo 2 (classic) | **partly**: four players, as before; the same |
 
-**New: the Games blade.** Twelve community custom games, each started with one button, with results after the match and, if
+**New: local profiles, for whoever wants one.** A name, a tag and your settings, which come along to any seat and controller. Without
+one you play as a guest, as before. On the Players screen press X; in a game it's the purple blade. [How it works, what was tested](docs/PROFILES.md)
+
+![Profiles](docs/guide/profiles.jpg)
+
+**The Games blade.** Twelve community custom games, each started with one button, with results after the match and, if
 you like, a vote on the next one. [How it works](docs/CUSTOM_GAMES.md) · [adding games, no rebuild or restart](games/README.md)
 
 ![Games](docs/guide/games.jpg)
@@ -71,7 +76,7 @@ Not tested there: people playing whole matches, downloaded maps, keyboard only, 
 - Start reaches the game when you let go of it (or after a quarter second), so it can tell a tap from the menu combo.
 - If a middle player leaves mid-match, the players after them move up a seat and take over that seat's Spartan. The game
   only lets the last one go.
-- Armour pieces and player names are still in the advanced menu (F1).
+- Armour pieces are still in the advanced menu (F1).
 
 ## For whoever continues
 - Build: `tools/build-linux.sh` (podman image already on this machine; seconds). Output: `build/xwin/WTSAPI32.dll`.

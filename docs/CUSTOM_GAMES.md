@@ -9,7 +9,7 @@ Start + left stick click, then RB to **Games**. In a match: the same buttons, *A
 
 - **A** starts the game. In a running match it asks once more, because that match ends.
 - **X** lets everyone vote now: up to four games, each player with their own controller. It ends when all have voted or after
-  30 seconds. A tie is drawn by lot.
+  30 seconds. A tie is drawn by lot. The markers show [tags](PROFILES.md), or the seat's number for a guest.
 - **Y** turns on a vote after every game. It's off at first, and remembered.
 - After a match our **results** appear by themselves: places, scores, kills, assists, deaths, teams. From there A goes
   on to the next game (or the vote), X plays the same again.
@@ -27,8 +27,6 @@ All are files MCC has on disk already; only the small `.json` files in [`games/`
 | Halo 2 Anniversary | Jurassic Race | up to nine |
 | Halo: CE | Blood Gulch Race | up to four |
 | Halo 2 | Rocketball | up to four |
-
-Zombie Maze isn't there: it isn't in MCC's files.
 
 **Files in MCC's folder:** only `alpha_ring/games/`. Delete that folder to remove them all.
 
@@ -118,7 +116,6 @@ controllers, people actually playing them. No files were added to MCC's folders.
 - **HaloCache** for the rest. Its terms (read 31 Dec 2026): personal use; no bots without permission; no passing files on; the
   makers own their work. It has an API for apps, with a key for each signed-in user. So: a key of Robert's own, or
   downloads by hand into a folder.
-- **Zombie Maze** isn't in MCC's files, and a web search didn't find that exact one.
 - This repo holds only the list (names, makers, links, fingerprints), never other people's maps.
 
 ## Risks

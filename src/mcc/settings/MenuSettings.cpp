@@ -11,6 +11,7 @@
 #include "mcc/module/CModule.h"
 #include "mcc/module/patch/PatchConfig.h"
 #include "mcc/hud/Hud.h"
+#include "mcc/mcc.h"
 #include "mcc/splitscreen/Splitscreen.h"
 #include "mcc/splitscreen/Seats.h"
 #include "render/imgui/game/xbox/CXboxColorMapping.h"
@@ -738,7 +739,9 @@ namespace AlphaRing::MenuSettings {
     void SeatChanged(int player) {
         std::lock_guard lock(s_mutex);
         PublishSeats();
-        CGameManager::apply_profile(player); // nothing left of who sat there before
+        // nothing left of who sat there before: MCC's own again, or at the menus empty, as before the first game
+        if (MCC::IsInGame()) CGameManager::apply_profile(player);
+        else if (auto profile = CGameManager::get_profile(player)) memset(&profile->profile, 0, sizeof(profile->profile));
         ApplyPlayer(player);
     }
 
@@ -800,9 +803,12 @@ namespace AlphaRing::MenuSettings {
         profile.PlayerModelTertiaryColor       = CXboxColorMapping::GetColorItemIndex(person.colors[2], game);
 
         if (person.species >= 0) profile.UseEliteModel = person.species != 0;
-        if (!person.tag.empty())
+        if (!person.tag.empty()) {
+            // Halo CE has tags of three letters, and shows none at all for a longer one; Halo 2 and 3 cut it themselves
+            int room = game == CGameGlobal::Halo1 ? 3 : k_serviceTagLength;
             for (int i = 0; i < k_serviceTagLength; ++i)
-                profile.ServiceTag[i] = i < (int)person.tag.size() ? (wchar_t)person.tag[i] : L'\0';
+                profile.ServiceTag[i] = i < room && i < (int)person.tag.size() ? (wchar_t)person.tag[i] : L'\0';
+        }
         ApplyArmor(player, profile); // a tag picked for one game's armor goes before theirs
     }
 

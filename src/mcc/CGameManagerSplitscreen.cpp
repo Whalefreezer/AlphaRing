@@ -285,19 +285,23 @@ CUserProfile* CGameManager::get_player_profile(CGameManager *self, __int64 xid) 
         return index ? ppOriginal.get_player_profile(self, xid)
                      : player0_game_profile(ppOriginal.get_player_profile(self, xid));
 
-    if (AlphaRing::MenuSettings::SharesPlayerOne(index)) index = 0;
-    if (!index && !p_setting->b_override_profile)
-        return player0_game_profile(player_one());
-
-    auto* dest = get_profile(index);
-
     // Reach initializes armor into the player-0 profile after game_setup fires, so the snapshot taken by
     // apply_profiles() is stale: made again from the live player-0 profile on every call.
     auto* gg = GameGlobal();
-    if (gg && gg->current_game == CGameGlobal::HaloReach)
-        apply_profile(index);
+    const auto of_seat = [&](int seat) -> CUserProfile* {
+        if (!seat && !p_setting->b_override_profile) return player0_game_profile(player_one());
+        if (gg && gg->current_game == CGameGlobal::HaloReach) apply_profile(seat);
+        return &get_profile(seat)->profile;
+    };
+    if (!AlphaRing::MenuSettings::SharesPlayerOne(index)) return of_seat(index);
 
-    return &dest->profile;
+    // a guest who looks like player 1, but the tag stays their own
+    static CUserProfile s_shared[MCC::Splitscreen::kMaxSeats];
+    auto look = of_seat(0);
+    if (!look) return look;
+    s_shared[index] = *look;
+    memcpy(s_shared[index].ServiceTag, of_seat(index)->ServiceTag, sizeof(look->ServiceTag));
+    return &s_shared[index];
 }
 
 CGamepadMapping* CGameManager::retrive_gamepad_mapping(CGameManager *self, __int64 xid) {
@@ -310,7 +314,7 @@ CGamepadMapping* CGameManager::retrive_gamepad_mapping(CGameManager *self, __int
         MATCH_LOG("retrive_gamepad_mapping xid={:#x} -> index {} (caller {})", (unsigned long long)xid, index,
                   Describe(_ReturnAddress()));
 
-    // Player 0's controller profile (Xbox menu button mapping) is not a splitscreen-only
+    // Player 0's button layout is not a splitscreen-only
     // feature and must apply in every game/mode, so it's kept independent of b_override.
     if (!index)
         return &get_profile(0)->mapping;

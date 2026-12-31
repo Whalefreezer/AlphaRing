@@ -694,7 +694,7 @@ namespace MCC::Splitscreen {
             ImGui::Unindent();
         }
 
-        if (ImGui::CollapsingHeader("Profile")) {
+        if (ImGui::CollapsingHeader("MCC Profile Values")) {
             ImGui::Indent();
             ImGui::BeginDisabled(is_disabled);
 

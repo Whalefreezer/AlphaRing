@@ -15,7 +15,7 @@ struct CGamepadMapping {
 
     eButton actions[66];
 
-    // profileActionsHidden: leaves out the actions a controller profile sets
+    // profileActionsHidden: leaves out the actions a button layout sets
     // (and their mirrors) and the Reset button, for when a profile editor
     // shows those instead.
     void ImGuiContext(bool profileActionsHidden = false);

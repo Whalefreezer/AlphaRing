@@ -331,6 +331,7 @@ namespace MCC::Guide {
             if (p.tab == TabProfile) {
                 auto did = ProfilePage::Press(seat, rows[p.row], now);
                 if (did != ProfilePage::Did::Nothing) Play(SndSelect);
+                if (row == RowId::ChooseProfile) p.row = 0; // on the list's first
                 if (did == ProfilePage::Did::Chose) SomeoneElse(seat, in_view, now);
             } else if (Press(seat, row)) {
                 Play(SndSelect);
@@ -654,6 +655,7 @@ namespace MCC::Guide {
     }
 
     ImU32 SeatColor(int seat) {
+        if (Settings::SharesPlayerOne(seat)) seat = 0; // as they'll look in the game
         int color = Settings::State().seats[seat].person().colors[0];
         return defaultColors[std::clamp(color, 0, (int)std::size(defaultColors) - 1)];
     }

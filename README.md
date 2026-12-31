@@ -140,6 +140,7 @@ Spawn vehicles, weapons, equipment and AI characters in front of any player. Cha
 
 - **Players screen:** everyone's seat side by side. Each controller answers for its own player only: **A** joins, **left / right** switches team, **Y** opens your settings, **hold B** leaves. **LB / RB** turn to Screen (side by side, black bars, drop-in...), Controls (what each button layout does) and Advanced.
 - **Personal blade:** in a game, **Start + Left Stick Click** opens your own settings in your own view while the others play on: team, look speed, inversion, buttons, colours, Spartan or Elite, HUD. Changes apply right away.
+- **Profiles (optional):** a name, a tag and your settings, which follow you to any seat and controller. **X** on the Players screen, or the purple blade in a game. Without one you play as a guest. More in [docs/PROFILES.md](docs/PROFILES.md).
 - **Drop-in:** in a game a controller nobody is playing with is offered to join: press a button to see the prompt, then **A**. If a player's controller is lost, a free one can take over the same way. Turn it off on the Screen blade.
   - Halo CE and Halo 2 take the drop-in choice as a mission starts, so change it at MCC's menus.
   - The new player comes in beside a teammate.
