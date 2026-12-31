@@ -34,7 +34,8 @@ namespace AlphaRing::Hook {
     // nothing uses yet, without the others there are no custom games (mcc/games). (Not the XUID lookup: without its hook a split-screen player changing team freezes the game.)
     static bool Optional(const AlphaRing::Offset& offset) {
         for (const AlphaRing::Offset* optional : {&OFFSET_MCC_PF_GET_PROFILE, &OFFSET_MCC_PV_WINDOWFOCUSED,
-                &OFFSET_MCC_PF_LAUNCH, &OFFSET_MCC_PF_LAUNCH_EMPTY, &OFFSET_MCC_PF_LAUNCH_FILL, &OFFSET_MCC_PF_TICK})
+                &OFFSET_MCC_PF_LAUNCH, &OFFSET_MCC_PF_LAUNCH_EMPTY, &OFFSET_MCC_PF_LAUNCH_FILL,
+                &OFFSET_MCC_PF_GAMES_LOADING, &OFFSET_MCC_PV_GAMES, &OFFSET_MCC_PF_TICK})
             if (&offset == optional) return true;
         return strncmp(offset.name, "OFFSET_MCC_WS_", 14) == 0; // the Windows Store build's
     }

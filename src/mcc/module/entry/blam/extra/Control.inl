@@ -43,6 +43,7 @@ namespace EXTRA_NAMESPACE {
 
     static void Control(GameData data, int bank, float dt, float game_dt) {
         static RawInput s_raw[kBanks][kUsers];
+        TakeBodies(data); // a new round begins between two ticks, and has thrown everyone's body away
         PreferencesScope preferences(bank);
         InputScope input(bank);
         for (int u = 0; u < kUsers && bank * kUsers + u < kExtras; ++u) {

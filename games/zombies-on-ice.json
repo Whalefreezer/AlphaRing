@@ -3,5 +3,6 @@
   "game": "halo3",
   "map": "inf_avalanche_zombies_on_ice_012.mvar",
   "mode": "h3_inf_speedDemons_betrayalBoot_lowGravity.bin",
-  "players": [6, 16]
+  "players": [6, 16],
+  "how": "Humans get shotguns and quad bikes. The zombie gets a hammer, and whoever it catches joins it."
 }

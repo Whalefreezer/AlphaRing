@@ -23,6 +23,7 @@ namespace MCC::Games {
     };
     using List = std::shared_ptr<const std::vector<Game>>;
     List Games(); // by name; never null
+    void Refused(const Game& game, const std::string& why); // the Halo it's for can't read its files: until any file changes
 
     struct TitleInfo {
         const char* name;       // "Halo 3"

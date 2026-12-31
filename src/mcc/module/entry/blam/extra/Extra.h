@@ -158,6 +158,7 @@ namespace EXTRA_NAMESPACE {
     void SetConfiguration(int player, const Configuration& configuration);
     void Redress(int unit, const Configuration& configuration);  // their body is there already
     void SetUnit(int user, int unit);                            // a user gets another body, or loses it
+    void TakeBodies(GameData data);                              // has the bank that is in hold their bodies of now
 
     // ---- Control
 

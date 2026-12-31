@@ -9,6 +9,7 @@
 #include <atomic>
 #include <filesystem>
 #include <fstream>
+#include <map>
 #include <mutex>
 #include <thread>
 
@@ -102,7 +103,7 @@ namespace MCC::Games {
         std::ifstream f(path, std::ios::binary);
         auto json = nlohmann::json::parse(f, nullptr, false, true);
         if (!json.is_object()) {
-            game.problem = "isn't valid JSON";
+            game.problem = "This isn't valid JSON";
             return game;
         }
         if (auto name = Text(json, "name", 60); !name.empty()) game.name = name;
@@ -134,25 +135,33 @@ namespace MCC::Games {
         if (title.map_files) {
             auto map = Find(path.parent_path(), title, game.map, "map_variants");
             auto wrong = map.empty() ? "isn't there" : Look(map, true);
-            if (wrong) game.problem = "the map file " + game.map + " " + wrong;
+            if (wrong) game.problem = "The map file " + game.map + " " + wrong;
             game.map_file = map.wstring();
         } else {
             game.map_number = MapNumber(game.title, game.map);
-            if (game.map_number < 0) game.problem = std::string("there's no map \"") + game.map + "\" in " + title.name;
+            if (game.map_number < 0) game.problem = std::string("There's no map \"") + game.map + "\" in " + title.name;
         }
         auto mode = Find(path.parent_path(), title, game.mode, "game_variants");
         auto wrong = mode.empty() ? "isn't there" : title.map_files ? Look(mode, false) : nullptr;
-        if (wrong && game.problem.empty()) game.problem = "the mode file " + game.mode + " " + wrong;
+        if (wrong && game.problem.empty()) game.problem = "The mode file " + game.mode + " " + wrong;
         game.mode_file = mode.wstring();
         return game;
     }
 
     static std::mutex s_mutex;
     static List s_list = std::make_shared<std::vector<Game>>();
+    static std::map<std::string, std::string> s_refused; // by .json, with why
+    static bool s_again = false; // the list is to be made again though no file changed
 
     List Games() {
         std::lock_guard lock(s_mutex);
         return s_list;
+    }
+
+    void Refused(const Game& game, const std::string& why) {
+        std::lock_guard lock(s_mutex);
+        s_refused[game.file] = why;
+        s_again = true;
     }
 
     // Written beside itself first, so a reader never sees half of it.
@@ -188,7 +197,14 @@ namespace MCC::Games {
             if (Plain(path.extension().u8string()) == "json") found.push_back(path);
         }
         static std::string s_state = "?";
-        if (state == s_state) return;
+        std::map<std::string, std::string> refused;
+        {
+            std::lock_guard lock(s_mutex);
+            if (state != s_state) s_refused.clear();
+            else if (!s_again) return;
+            s_again = false;
+            refused = s_refused;
+        }
         s_state = state;
 
         auto games = std::make_shared<std::vector<Game>>();
@@ -197,6 +213,8 @@ namespace MCC::Games {
             auto x = Plain(a.name), y = Plain(b.name);
             return x != y ? x < y : a.file < b.file;
         });
+        for (auto& game : *games)
+            if (auto it = refused.find(game.file); it != refused.end() && game.problem.empty()) game.problem = it->second;
         for (auto& game : *games)
             if (!game.problem.empty()) LOG_WARNING("[Games] {}: {}", game.file, game.problem);
         LOG_INFO("[Games] {} in {}", games->size(), folder.u8string());

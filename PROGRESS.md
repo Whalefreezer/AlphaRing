@@ -1,6 +1,6 @@
-# Progress: testable build (31 Dec 2026)
+# Progress: testable build (1 Jan 2027)
 
-**Installed now: `nine-165294b387ab`.** One screen, this many players in multiplayer (ODST: Firefight), joining like anyone else:
+**Installed now: `games-db3ae1a2e23b`.** One screen, this many players in multiplayer (ODST: Firefight), joining like anyone else:
 
 | Game | State |
 | --- | --- |
@@ -9,7 +9,12 @@
 | Halo: CE | **partly**: four players. More looks possible in classic graphics, as a [project of its own](docs/EXTRA_PLAYERS.md#halo-ce-past-four-players) |
 | Halo 2 (classic) | **partly**: four players, as before; the same |
 
-Next idea, tried out but not built: [community custom games with one button](docs/CUSTOM_GAMES.md).
+**New: the Games blade.** Twelve community custom games, each started with one button, with results after the match and, if
+you like, a vote on the next one. [How it works](docs/CUSTOM_GAMES.md) · [adding games, no rebuild or restart](games/README.md)
+
+![Games](docs/guide/games.jpg)
+
+Fixed on the way: Halo crashed as a new round began in Halo 3 with five or more players.
 
 Limits, how it works, and how to carry it to MCC updates and other games: [`docs/EXTRA_PLAYERS.md`](docs/EXTRA_PLAYERS.md).
 
@@ -43,6 +48,15 @@ the blade across. It's all in `src/mcc/guide/Blades.cpp`. The font is still Sego
 - The warning before emptying a team.
 - Drop-in, a lost controller, and a spare controller taking over that player.
 - Settings survive a restart. The D-pad spawn menu and the advanced menu still open.
+
+## The Games blade, tested (2 to 9 virtual controllers)
+- All twelve games started and looked at, most from inside another match. That takes 25 to 40 seconds.
+- Results against what happened, in all six multiplayer games.
+- A nine-player match left alone to its end, then results, then the vote.
+- Games added, broken, repaired and removed while Halo ran. A map from the wrong Halo gives a message, no crash.
+- Cancelling a start.
+
+Not tested there: people playing whole matches, downloaded maps, keyboard only, the refusal when someone is in your party.
 
 ## Not tested
 - **Campaign**, in every game. I kept away from it so as not to touch checkpoints. Halo: CE's hot join, which campaign

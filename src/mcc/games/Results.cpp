@@ -7,9 +7,6 @@
 #include <algorithm>
 #include <atomic>
 #include <mutex>
-#ifdef ALPHARING_TEST
-#include <fstream>
-#endif
 
 namespace MCC::Games {
     static std::mutex s_mutex;
@@ -45,12 +42,7 @@ namespace MCC::Games {
 
     void OnResults(const void* results) {
         auto data = (const char*)results;
-        if (!data) return;
-#ifdef ALPHARING_TEST
-        static int n = 0;
-        std::ofstream("Z:\\home\\robert\\dev\\alpharing-fork\\build\\lab\\results_" + std::to_string(n++) + ".bin", std::ios::binary)
-            .write(data, kSize);
-#endif
+        if (!data || Now() == Stage::Leaving) return; // left for another game: nobody's result
         Results out;
         for (int i = 0; i < kPlayers; ++i) {
             const char* player = data + kPlayer + i * kPlayerSize;
@@ -75,6 +67,8 @@ namespace MCC::Games {
             for (auto& b : out.scores) shared = shared || (&a != &b && a.team == b.team);
         }
         out.teams = two && (shared || Title(Current().title).number != 1);
+        for (auto& score : out.scores) // 255: no place given
+            score.place = std::min(score.place, (int)out.scores.size() - 1);
         std::stable_sort(out.scores.begin(), out.scores.end(),
                          [](const Score& a, const Score& b) { return a.place < b.place; });
         std::lock_guard lock(s_mutex);

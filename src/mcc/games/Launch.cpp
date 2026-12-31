@@ -26,6 +26,8 @@ namespace MCC::Games {
     static void* (*s_empty)(void* block);
     static char (*s_fill)(void* block, char); // who is playing, from MCC's session
     static char (*s_launch)(void* game_global, void* block);
+    static bool (*s_loading)(void* games);
+    static void** s_games = nullptr;
     static __int64 (*s_tick)(void*, void*, void*, void*);
     static bool s_available = false;
 
@@ -101,24 +103,25 @@ namespace MCC::Games {
         auto create = (__int64 (*)(void**))GetProcAddress(module, "CreateDataAccess");
         void* access = nullptr;
         if (create) create(&access);
-        if (!access) return "the game doesn't read map and mode files";
+        if (!access) return "The game doesn't read map and mode files";
         if (game.map_number >= 0) {
             const int id[4] = {game.map_number, (int)0x88880000};
             SetMap(data, id);
         } else {
             void* map = Unpack(access, kReadMap, game.map_file);
-            if (!map) return "the game can't read its map file";
+            if (!map) return "This Halo can't read the map file";
             Call<void*>(map, kWrite, data);
             SetMap(data, Call<const int*>(map, kMapId));
         }
         void* mode = Unpack(access, kReadMode, game.mode_file);
-        if (!mode) return "the game can't read its mode file";
+        if (!mode) return "This Halo can't read the mode file";
         Call<void*>(mode, kWrite, data);
         return nullptr;
     }
 
-    // After a match MCC loads all its games again, one after the other. A game started before the last of them is in runs
-    // with a black picture. (One that isn't installed has no file.)
+    // After a match MCC loads all its games again, one after the other. A game started before the last of them is ready
+    // runs with a black picture: a DLL that's there may still be getting ready, which MCC's own list knows, and that list
+    // has nothing to do yet right after the match. (A game that isn't installed has no file.)
     static bool GamesLoaded() {
         static constexpr const char* kFolders[] = {"halo1", "halo2", "halo3", "halo3odst", "haloreach", "halo4", "groundhog"};
         static const std::vector<std::string> s_installed = [] {
@@ -131,7 +134,7 @@ namespace MCC::Games {
         }();
         for (auto& name : s_installed)
             if (!GetModuleHandleA(name.c_str())) return false;
-        return true;
+        return *s_games && !s_loading(*s_games);
     }
 
     static void Launch() {
@@ -147,7 +150,7 @@ namespace MCC::Games {
         s_empty(block);
         s_fill(block, 0);
         if (*(int*)(block + kOthers) > 1 || *(int*)(block + kMachines) > 1)
-            return Fail("someone else is in your party, and this is for one screen");
+            return Fail("Someone else is in your party, and this is for one screen");
 
         // the fields a lobby fills in, as seen in a custom game's
         *(int*)block = title.number;
@@ -159,7 +162,10 @@ namespace MCC::Games {
         QueryPerformanceCounter(&clock);
         *(__int64*)(data + 0x50) = clock.QuadPart; // the match's id: any
         *(short*)(data + 0x2BF16) = 9;
-        if (auto wrong = Fill(game, module, data)) return Fail(wrong);
+        if (auto wrong = Fill(game, module, data)) {
+            Refused(game, wrong);
+            return Fail(wrong);
+        }
 
         Enter(Stage::Loading);
         bool ok = s_launch(GameGlobal(), block) != 0;
@@ -183,7 +189,7 @@ namespace MCC::Games {
                     s_left = s_since;
                     GameEngine()->exit();
                 } else if (time > 45000) {
-                    Fail("the game before it didn't end");
+                    Fail("The game before it didn't end");
                 }
                 break;
             }
@@ -219,8 +225,10 @@ namespace MCC::Games {
             {OFFSET_MCC_PF_LAUNCH, OFFSET_MCC_PF_LAUNCH, (void**)&s_launch},
             {OFFSET_MCC_PF_LAUNCH_EMPTY, OFFSET_MCC_PF_LAUNCH_EMPTY, (void**)&s_empty},
             {OFFSET_MCC_PF_LAUNCH_FILL, OFFSET_MCC_PF_LAUNCH_FILL, (void**)&s_fill},
+            {OFFSET_MCC_PF_GAMES_LOADING, OFFSET_MCC_PF_GAMES_LOADING, (void**)&s_loading},
+            {OFFSET_MCC_PV_GAMES, OFFSET_MCC_PV_GAMES, (void**)&s_games},
         });
-        if (!s_launch || !s_empty || !s_fill || !OFFSET_MCC_PF_TICK.found()) {
+        if (!s_launch || !s_empty || !s_fill || !s_loading || !s_games || !OFFSET_MCC_PF_TICK.found()) {
             LOG_WARNING("[Games] this MCC build isn't known well enough to start games");
             return;
         }

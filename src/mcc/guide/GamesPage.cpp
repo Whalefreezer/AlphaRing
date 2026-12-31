@@ -283,7 +283,7 @@ namespace MCC::Guide::GamesPage {
             case ViewVote: {
                 if (s_decided_at) return "";
                 int left = (int)((kVoteTime - std::min(kVoteTime, now - s_view_at) + 999) / 1000);
-                return std::string("What's next? ") + std::to_string(left) +
+                return std::to_string(left) + (left == 1 ? " second" : " seconds") +
                        (MCC::IsInGame() ? " \xC2\xB7 the winner ends the game you're playing" : "");
             }
             case ViewResults: return Games::Current().name;

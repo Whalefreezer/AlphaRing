@@ -107,21 +107,24 @@ namespace EXTRA_NAMESPACE {
         if (looks && player.Unit() != kNone) Redress(player.Unit(), configuration);
     }
 
-    // What the game does when a user gets another body, or loses it.
+    static int Held(const unsigned char* control, int user) {
+        return *(const int*)(control + user * kControlSize + kControlUnit);
+    }
+
+    // What the game does when a user gets another body, or loses it: for the bank that's in.
+    void TakeBodies(GameData data) {
+        for (int u = 0; u < kUsers; ++u) {
+            int unit = Map(data).unit[u];
+            if (Held(data[SlotControl], u) != unit) SetUnit(u, unit);
+        }
+    }
+
     static void ChangeBodies(GameData data) {
         for (int b = 0; b < kBanks; ++b) {
-            auto held = [](const unsigned char* control, int u) { return *(const int*)(control + u * kControlSize + kControlUnit); };
             bool changed = false;
             for (int u = 0; u < kUsers; ++u)
-                changed |= held(g_banks[b].Of(SlotControl), u) != g_banks[b].Map().unit[u];
-            if (!changed) continue;
-            In(data, b, [&] {
-                for (int u = 0; u < kUsers; ++u) {
-                    int unit = Map(data).unit[u];
-                    if (held(data[SlotControl], u) == unit) continue;
-                    SetUnit(u, unit);
-                }
-            });
+                changed |= Held(g_banks[b].Of(SlotControl), u) != g_banks[b].Map().unit[u];
+            if (changed) In(data, b, [&] { TakeBodies(data); });
         }
     }
 

@@ -834,7 +834,7 @@ namespace MCC::Guide {
         std::string name = "Player " + std::to_string(seat + 1);
         bool waits = seat >= Split::Extra::ShownSeats() && MCC::IsInGame();
         std::string status = lost ? "Controller lost" : waits ? "Not in this game" : keyboard ? "Keyboard and mouse"
-                           : MCC::IsInGame() ? "Playing" : seat >= Split::kGameSeats ? "Halo 3 multiplayer" : "Ready";
+                           : MCC::IsInGame() ? "Playing" : seat >= Split::kGameSeats ? "Multiplayer only" : "Ready";
         if (compact) {
             DrawSmallSeat(dl, in, seat, lost, name, status, text, u, now);
             return;
@@ -971,7 +971,7 @@ namespace MCC::Guide {
         if (!MCC::IsInGame()) {
             int seats = Split::Seats(), free = kMaxSeats - seats;
             std::string playing = std::to_string(seats) + " playing \xC2\xB7 ";
-            if (seats > Split::kGameSeats) return playing + "more than 4 only in Halo 3 multiplayer";
+            if (seats > Split::kGameSeats) return playing + "Halo: CE, Halo 2 and campaigns take 4";
             return playing + std::to_string(free) + (free == 1 ? " seat free" : " seats free");
         }
         constexpr const char* kGames[] = {"Halo: CE", "Halo 2", "Halo 3", "Halo 4", "Halo 2: Anniversary", "Halo 3: ODST", "Halo: Reach"};

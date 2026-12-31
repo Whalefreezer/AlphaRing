@@ -4,5 +4,6 @@
   "game": "halo3",
   "map": "dodgeball_sandbox_012.mvar",
   "mode": "dodgeball_010.bin",
-  "players": [2, 14]
+  "players": [2, 14],
+  "how": "Two teams, one on each side of the court. Knock the other side out."
 }

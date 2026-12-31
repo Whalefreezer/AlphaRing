@@ -15,6 +15,8 @@ DefOffset(OFFSET_MCC_PV_GAME_GLOBAL, 0x4000BC8) /*0x3FFCAC0*/ // CGameGlobal*
 DefOffset(OFFSET_MCC_PF_LAUNCH, 0x1EF2B8) // (CGameGlobal*, block of 0x2BF58) - starts a game (mcc/games/Launch.cpp)
 DefOffset(OFFSET_MCC_PF_LAUNCH_EMPTY, 0x1E6330) // (block)
 DefOffset(OFFSET_MCC_PF_LAUNCH_FILL, 0x46BCC4) // (block, char) - fills in the session's players
+DefOffset(OFFSET_MCC_PF_GAMES_LOADING, 0x1E4C90) // bool (games) - MCC still has games to load or unload
+DefOffset(OFFSET_MCC_PV_GAMES, 0x4000BC0) // games*, MCC's list of the games' DLLs
 DefOffset(OFFSET_MCC_PF_TICK, 0x1F95F8) // called all the time on MCC's own thread, at the menus too
 
 DefOffset(OFFSET_MCC_WS_PF_MODULELOAD, 0x1DFD5C) /*0x42F168*/

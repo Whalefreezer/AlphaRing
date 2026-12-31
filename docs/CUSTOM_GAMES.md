@@ -1,6 +1,57 @@
-# Community custom games with one button: options
+# Community custom games with one button
 
-31 Dec 2026. Tried out, not built: the experiment is on the branch `lab/games` and in no installed build.
+**Built** (1 Jan 2027), as option A below: the Games blade. To add a game: [`games/README.md`](../games/README.md).
+
+![The Games blade](guide/games.jpg)
+
+## Using it
+Start + left stick click, then RB to **Games**. In a match: the same buttons, *All players*, then RB.
+
+- **A** starts the game. In a running match it asks once more, because that match ends.
+- **X** lets everyone vote now: up to four games, each player with their own controller. It ends when all have voted or after
+  30 seconds. A tie is drawn by lot.
+- **Y** turns on a vote after every game. It's off at first, and remembered.
+- After a match our **results** appear by themselves: places, scores, kills, assists, deaths, teams. From there A goes
+  on to the next game (or the vote), X plays the same again.
+
+![The vote](guide/vote.jpg)
+![Results](guide/results.jpg)
+
+## The twelve it comes with
+All are files MCC has on disk already; only the small `.json` files in [`games/`](../games) are ours.
+
+| Halo | Games | Players |
+| --- | --- | --- |
+| Reach | Jump Rope, Speed Halo, Crash-Up Derby, RUN, Hockey | up to nine |
+| Halo 3 | Grifball, Dodgeball, Sumo, Zombies on Ice | up to nine |
+| Halo 2 Anniversary | Jurassic Race | up to nine |
+| Halo: CE | Blood Gulch Race | up to four |
+| Halo 2 | Rocketball | up to four |
+
+Zombie Maze isn't there: it isn't in MCC's files.
+
+**Files in MCC's folder:** only `alpha_ring/games/`. Delete that folder to remove them all.
+
+## For whoever continues
+- `src/mcc/games`: `Catalog.cpp` the folder, `Launch.cpp` the start, `Results.cpp` the results. The menu is
+  `src/mcc/guide/GamesPage.cpp`.
+- **When to start.** After a match MCC loads all its games again, one by one. A match started before the last is ready
+  runs with a black picture. That a DLL is loaded doesn't mean it's ready; MCC's own answer does (`0x1E4C90` on the list at
+  `0x4000BC0`: is anything still queued or being worked on).
+- **Results.** Every game hands MCC's host object the same block as a match ends (slot `0x30`): 16 players of `0x1C8` bytes from
+  `+0x20` (`+0` there is one, `+8` id, `+0x2C` team, `+0x30` place, `+0x34` score), then statistics of `0x5448` bytes from `+0x1CA0`
+  (`+0x64` kills, `+0x68` assists, `+0x6C` deaths). Halo 2 gives everyone their own number as a team in matches without teams.
+  Halo: CE leaves out players without an Xbox id, so they get their stand-in id while it writes
+  (`src/mcc/module/entry/halo1/results.cpp`).
+- **After an MCC update** the functions are looked up by pattern. If one isn't found, the blade says this version isn't known
+  yet and the rest of AlphaRing goes on.
+- **Local only:** it doesn't start when someone else is in the party. EAC stays off, as for all of AlphaRing.
+
+---
+
+# The options it was chosen from
+
+31 Dec 2026, from an experiment on the branch `lab/games`.
 
 **Recommended: option A.** It works in all six multiplayer games, from the main menu or from inside another match.
 
@@ -14,7 +65,7 @@
 | Sets map, mode, all rules inside the mode | yes | yes | yes, if you pick right |
 | From inside another match | yes | no | no |
 | Files added to MCC's folders | none | none | two per game |
-| Results screen after the match | no, back to the main menu | probably | yes |
+| Halo's results screen after the match | no (ours instead) | probably | yes |
 | Tried | yes | once, Jump Rope | no |
 | Work left | the menu, the list, checks | the same, and it's a worse result | the same minus the start |
 
@@ -70,18 +121,6 @@ controllers, people actually playing them. No files were added to MCC's folders.
 - **Zombie Maze** isn't in MCC's files, and a web search didn't find that exact one.
 - This repo holds only the list (names, makers, links, fingerprints), never other people's maps.
 
-## A combination
-```json
-{
-  "name": "Jump Rope", "by": "Darth Human", "game": "haloreach",
-  "map":  { "file": "hr_forgeWorld_miniGame_jumpRope.mvar", "sha256": "…" },
-  "mode": { "file": "hr_ffa_miniGame_jumpRope.bin", "sha256": "…" },
-  "players": [8, 16], "teams": false,
-  "how": "Humans balance on the rope and jump. Zombies drive at them.",
-  "source": "comes with MCC"
-}
-```
-
 ## Risks
 - **MCC updates.** Three functions and a few fields of MCC's exe, to be found by pattern like the rest. If one is missing, the
   button is off and B or C remains.
@@ -89,7 +128,3 @@ controllers, people actually playing them. No files were added to MCC's folders.
 - **Halo's results screen** doesn't appear. The game's own scoreboard still does.
 - **Heavy maps** with nine players.
 - **Wrong versions** of well-known games: the fingerprint fixes one.
-
-## Work
-Small: starting a match (works, needs tidying and checks). Medium: a Games blade that nine people can read from a sofa.
-The long part is people's: choosing the right version of each game and playing it once.

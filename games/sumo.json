@@ -4,5 +4,6 @@
   "game": "halo3",
   "map": "sandbox_sumogrande_012.mvar",
   "mode": "team_sumo_010.bin",
-  "players": [4, 12]
+  "players": [4, 12],
+  "how": "Two teams on a floating platform, with hammers. Knock the others off."
 }
