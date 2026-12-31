@@ -9,6 +9,8 @@
 | Halo: CE | **partly**: four players. More looks possible in classic graphics, as a [project of its own](docs/EXTRA_PLAYERS.md#halo-ce-past-four-players) |
 | Halo 2 (classic) | **partly**: four players, as before; the same |
 
+Next idea, tried out but not built: [community custom games with one button](docs/CUSTOM_GAMES.md).
+
 Limits, how it works, and how to carry it to MCC updates and other games: [`docs/EXTRA_PLAYERS.md`](docs/EXTRA_PLAYERS.md).
 
 ## Try it
