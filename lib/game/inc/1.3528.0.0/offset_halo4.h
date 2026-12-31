@@ -140,6 +140,7 @@ DefOffset(OFFSET_HALO4_PF_CAMERA_OF_USER, 0x12662C)  // camera* (int user)
 DefOffset(OFFSET_HALO4_PV_SORTING_CAMERA, 0x4969770) // camera*: the one particles are sorted for
 // ... shader constants
 DefOffset(OFFSET_HALO4_PF_CONSTANTS_WRITE, 0x383AB4) // void (buffer*, int offset, const void*, int size)
+DefOffset(OFFSET_HALO4_PF_CONSTANTS_SEND, 0x3840A8) // bool (list*) - those a shader uses, if changed, to the graphics card
 DefOffset(OFFSET_HALO4_PV_CONSTANT_BUFFERS, 0x30BA220) // 0x30 bytes each: +8 the contents, +0x18 ID3D11Buffer*
 // ... what the renderer remembers of each user
 DefOffset(OFFSET_HALO4_PV_HIDDEN_WALLS, 0x1102910)   // which wall pieces were hidden from whom (blam/extra/Views.inl)

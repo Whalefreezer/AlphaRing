@@ -4,6 +4,8 @@
 #include "mcc/module/entry/PreservingThunk.h"
 #include "mcc/splitscreen/LeftRight.h"
 
+namespace Halo3ODST::Entry::Extra { bool PaintGrid(); }
+
 namespace Halo3ODST::Entry::Splitscreen {
     namespace LeftRight = MCC::Splitscreen::LeftRight;
 
@@ -27,6 +29,7 @@ namespace Halo3ODST::Entry::Splitscreen {
     }
 
     Halo3ODSTEntry(entry_bars, OFFSET_HALO3ODST_PF_DRAW_SPLITSCREEN_BARS, void, draw_bars) {
+        if (Extra::PaintGrid()) return; // more than four players (extra/Views.cpp)
         if (!LeftRight::PaintDividers(kGame, entry_bars.m_target - entry_bars.m_offset))
             ((draw_bars_t)entry_bars.m_pOriginal)();
     }

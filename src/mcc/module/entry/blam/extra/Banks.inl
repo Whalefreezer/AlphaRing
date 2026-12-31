@@ -4,6 +4,10 @@
 #include <mutex>
 #include <vector>
 
+#ifndef EXTRA_IS_MATCH
+#define EXTRA_IS_MATCH(game) ((game)[kGameType] == kMultiplayer)
+#endif
+
 namespace EXTRA_NAMESPACE {
     static std::vector<const AlphaRing::Feature*>& Parts() { // the files' order of construction isn't known
         static std::vector<const AlphaRing::Feature*> s_parts;
@@ -27,7 +31,7 @@ namespace EXTRA_NAMESPACE {
 
     bool Multiplayer(GameData data) {
         auto game = data ? data[SlotGame] : nullptr;
-        return game && game[kGameType] == kMultiplayer;
+        return game && EXTRA_IS_MATCH(game);
     }
 
     // ---- swapping

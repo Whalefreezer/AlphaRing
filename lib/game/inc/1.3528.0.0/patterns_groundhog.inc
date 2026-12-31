@@ -256,6 +256,9 @@ const OffsetPatterns kGroundhogPatterns[] = {
     {&OFFSET_GROUNDHOG_PF_CONSTANTS_WRITE, 0x3837e4, Code, {
         At("48 89 5C 24 10 48 89 6C 24 18 48 89 74 24 20 57 48 83 EC 30 48 83 79 08 00", 0x0),
         Rel("48 C1 E1 04 48 8D 05 ?? ?? ?? ?? 48 03 C8 E8 ?? ?? ?? ?? 48 83 C4 28 C3", 0xf, 0x13, 0x0)}},
+    {&OFFSET_GROUNDHOG_PF_CONSTANTS_SEND, 0x383dd8, Code, {
+        At("48 89 5C 24 08 48 89 74 24 10 48 89 7C 24 18 41 56 48 83 EC 40 48 8B F1", 0x0),
+        Rel("E8 ?? ?? ?? ?? 8B 05 ?? ?? ?? ?? A8 02 74 ?? 48 8B 15 ?? ?? ?? ?? 45 33 C0 44 39 02 76", 0x1, 0x5, 0x0)}},
     {&OFFSET_GROUNDHOG_PV_CONSTANT_BUFFERS, 0x1aed3a0, Data, {
         Rel("4C 8D 35 ?? ?? ?? ?? 80 7C 37 04 FF 74 ?? 0F B6 44 37 04 48 8D 1C 40", 0x3, 0x7, 0x0),
         Rel("48 C1 E1 04 48 8D 05 ?? ?? ?? ?? 48 03 C8 E8 ?? ?? ?? ?? 48 83 C4 28 C3", 0x7, 0xb, 0x0)}},

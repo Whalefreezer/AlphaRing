@@ -47,14 +47,12 @@ namespace Halo3::Entry::Extra {
 
     static void ArrangeGrid(bool grid) {
         static Region s_own[kUsers];
-        static bool s_grid = false;
-        static __int64 s_module = 0; // loaded anew, its table is the game's own again
-        if (s_module != Module()) s_module = Module(), s_grid = false;
+        // The table itself says which it holds: a module loaded anew has the game's own, wherever it's loaded.
+        bool is_grid = Row()[0].x1 == Cell(0).x1;
         DWORD old;
-        if (grid == s_grid || !VirtualProtect(Row(), sizeof(s_own), PAGE_READWRITE, &old)) return;
+        if (grid == is_grid || !VirtualProtect(Row(), sizeof(s_own), PAGE_READWRITE, &old)) return;
         if (grid) memcpy(s_own, Row(), sizeof(s_own));
         for (int i = 0; i < kUsers; ++i) Row()[i] = grid ? Cell(i) : s_own[i];
-        s_grid = grid;
     }
 
     bool PaintGrid() {

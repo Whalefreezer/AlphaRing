@@ -152,6 +152,7 @@ DefOffset(OFFSET_HALO3_PF_EXPOSURE_ADAPT, 0x287288)  // void (settings*, exposur
 DefOffset(OFFSET_HALO3_PF_EXPOSURE_KEEP, 0x287634)   // void (exposure*, int surface) - copies the surface to be read later
 DefOffset(OFFSET_HALO3_PF_TEXTURE_READABLE, 0x2A2258) // ID3D11Resource* (texture*) - its copy the CPU can read
 DefOffset(OFFSET_HALO3_PF_CONSTANTS_WRITE, 0x2AF248) // void (buffer*, int offset, const void*, int size) - shader constants
+DefOffset(OFFSET_HALO3_PF_CONSTANTS_SEND, 0x2AF824) // bool (list*) - those a shader uses, if changed, to the graphics card
 DefOffset(OFFSET_HALO3_PV_CONSTANT_BUFFERS, 0x2D3A470) // 0x30 bytes each: +8 the contents, +0x18 ID3D11Buffer*
 // ... effects, drawn for the eyes of one user or of nobody in particular (-1)
 DefOffset(OFFSET_HALO3_PF_FP_USER_WITH_WEAPON, 0x2C1310) // int (int weapon)

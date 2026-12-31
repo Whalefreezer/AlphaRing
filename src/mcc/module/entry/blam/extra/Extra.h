@@ -11,6 +11,7 @@
 //
 // A game's Extra.h gives, before this one:
 //   EXTRA_NAMESPACE, EXTRA_NAME (for the log), EXTRA_ENTRY(name, offset, ret, fn, args...) for a hook
+//   EXTRA_IS_MATCH(game)         where they may be, if it isn't just the game type kMultiplayer
 // and in that namespace:
 //   Slot...                      where the thread's game state has each part of it
 //   kPlayerArray, kPlayerSize    ... and constants for the inside of those, as in halo3/extra/Extra.h
@@ -60,7 +61,7 @@ namespace EXTRA_NAMESPACE {
         unsigned char* operator[](int slot) const { return *(unsigned char**)(base + slot); }
     };
     GameData Data();
-    bool Multiplayer(GameData data); // a multiplayer match: the only place they exist; campaigns are left alone
+    bool Multiplayer(GameData data); // a match (EXTRA_IS_MATCH): the only place they exist; campaigns are left alone
 
     // The mapping block. Players and units by user, users by player; several copies the game compares.
     struct Mapping {

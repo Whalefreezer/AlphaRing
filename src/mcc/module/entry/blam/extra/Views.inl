@@ -4,7 +4,8 @@
 //   EXTRA_ENTRIES                  the game's EntrySet*
 //   kExposureSize, kExposureNext   a user's part of the state in SlotExposure, and where the next frame's number is in it
 //   EXTRA_D3D_DEVICE, _HIDDEN_WALLS, _HIDDEN_LIGHTS, _VIEW_NEEDS, _QUERY_NEW, _TEXTURE_READABLE,
-//   _EXPOSURE_ADAPT, _EXPOSURE_KEEP   offsets
+//   _EXPOSURE_ADAPT, _EXPOSURE_KEEP   offsets; without _HIDDEN_WALLS the game has no such memory of walls, without
+//   _QUERY_NEW no function for it
 //   or, where the game keeps the readable copy with its texture, for _TEXTURE_READABLE: EXTRA_COPY_ID (what it's kept
 //   under), _EXPOSURE_COPY (makes it), _SURFACE (a surface by number), ID3D11Resource* TextureOf(const int* surface)
 //
@@ -39,7 +40,9 @@ namespace EXTRA_NAMESPACE {
         static void Swap(int bank) {
             auto& set = s_sets[bank];
             const auto swap = [](unsigned char* theirs, int size, unsigned char* own) { std::swap_ranges(own, own + size, theirs); };
+#ifdef EXTRA_HIDDEN_WALLS
             swap(set.walls, sizeof(set.walls), At<unsigned char>(EXTRA_HIDDEN_WALLS));
+#endif
             swap(set.lights[0], sizeof(set.lights), At<unsigned char>(EXTRA_HIDDEN_LIGHTS));
             std::swap(set.needs, *At<int>(EXTRA_VIEW_NEEDS, kNeeds)), std::swap(set.user, *At<int>(EXTRA_VIEW_NEEDS, kNeedsUser));
             std::swap_ranges(set.needed, set.needed + kUsers, At<int>(EXTRA_VIEW_NEEDS, kNeeded));
@@ -48,8 +51,18 @@ namespace EXTRA_NAMESPACE {
         // Outside of a swap. As the game does when it has a new device; the queries stay for as long as that.
         static void Ready() {
             if (s_device == Device()) return;
+#ifdef EXTRA_QUERY_NEW
             const auto new_query = [](unsigned char* entry) { Call(EXTRA_QUERY_NEW, (void*)entry); }; // lets go of the old
+#else
+            const auto new_query = [](unsigned char* entry) {
+                auto& query = *(ID3D11Query**)(entry + 8);
+                if (query) query->Release(), query = nullptr;
+                D3D11_QUERY_DESC desc = {D3D11_QUERY_OCCLUSION, 0};
+                Device()->CreateQuery(&desc, &query);
+            };
+#endif
             for (auto& set : s_sets) {
+#ifdef EXTRA_HIDDEN_WALLS
                 for (int i = 0; i < kEntries; ++i) {
                     memset(set.walls + i * kEntrySize, 0, 8);
                     new_query(set.walls + i * kEntrySize);
@@ -57,6 +70,7 @@ namespace EXTRA_NAMESPACE {
                 auto keys = set.walls + kEntries * kEntrySize;
                 memset(keys, 0xFF, kKeysSize);
                 memset(keys + kKeysSize, 0, kWalls - kEntries * kEntrySize - kKeysSize);
+#endif
                 for (auto& lights : set.lights) {
                     *(int*)lights = 0;
                     for (int i = 0; i < kLightEntries; ++i) new_query(lights + i * kLightEntrySize + 0x10);

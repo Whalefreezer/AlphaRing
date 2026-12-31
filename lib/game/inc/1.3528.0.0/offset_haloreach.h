@@ -250,6 +250,7 @@ DefOffset(OFFSET_HALOREACH_PF_AXES, 0xA7BEC)             // void (matrix*, const
 DefOffset(OFFSET_HALOREACH_PF_TO_LOCAL, 0xA8F7C)         // void (const matrix*, const vector*, vector* out)
 // ... shader constants
 DefOffset(OFFSET_HALOREACH_PF_CONSTANTS_WRITE, 0x270FBC) // void (buffer*, int offset, const void*, int size)
+DefOffset(OFFSET_HALOREACH_PF_CONSTANTS_SEND, 0x2715B0) // bool (list*) - those a shader uses, if changed, to the graphics card
 DefOffset(OFFSET_HALOREACH_PV_CONSTANT_BUFFERS, 0x29F5A70) // 0x30 bytes each: +8 the contents, +0x18 ID3D11Buffer*
 DefOffset(OFFSET_HALOREACH_PF_HINTS, 0x2C47DC)           // void (hints*) - a player's "out of ammo", "hold X to..."
 // ... what the renderer remembers of each user
