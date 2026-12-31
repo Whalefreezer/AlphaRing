@@ -41,8 +41,8 @@ namespace MCC::Hud {
     constexpr int kPlayers = MCC::Splitscreen::kMaxSeats;
 
     // A player's settings, as the games' HUD drawing reads them: a copy, and a whole new set put in
-    // place at once (the HUD window publishes its edits so). What a profile would save and load. A
-    // default PlayerHud changes nothing.
+    // place at once. Set by MenuSettings, whose people have them (SetHud there). A default PlayerHud
+    // changes nothing.
     PlayerHud Settings(int player);
     void SetSettings(int player, const PlayerHud& settings);
 

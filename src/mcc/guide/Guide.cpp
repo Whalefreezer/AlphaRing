@@ -6,6 +6,7 @@
 #include "GamesPage.h"
 #include "Parts.h"
 #include "PlayerRows.h"
+#include "ProfilePage.h"
 
 #include "common.h"
 
@@ -36,6 +37,7 @@
 #include <algorithm>
 #include <atomic>
 #include <mutex>
+#include <utility>
 
 namespace MCC::Guide {
     namespace Settings = AlphaRing::MenuSettings;
@@ -100,10 +102,23 @@ namespace MCC::Guide {
             {VK_TAB, XINPUT_GAMEPAD_RIGHT_SHOULDER}};
         const auto down = [](int key) { return (GetAsyncKeyState(key) & 0x8000) != 0; };
         auto& pad = s_pads[kKeyboard];
-        static bool s_was_open = false;
+        static bool s_was_open = false, s_was_typing = false;
         WORD buttons = 0;
         int x = 0, y = 0;
-        if (open) {
+        if (open && ProfilePage::Typing(0)) { // the letters are letters
+            static bool s_down[256];
+            for (int key = 0; key < 256; ++key) {
+                bool letter = (key >= 'A' && key <= 'Z') || (key >= '0' && key <= '9') || key == VK_SPACE || key == VK_BACK;
+                bool now_down = letter && down(key), before = std::exchange(s_down[key], now_down);
+                if (now_down && !before && s_was_typing) ProfilePage::Type(0, (char)key); // VK_BACK is '\b'
+            }
+            s_was_typing = true;
+            if (down(VK_RETURN)) buttons |= XINPUT_GAMEPAD_START;
+            if (down(VK_ESCAPE)) buttons |= XINPUT_GAMEPAD_B;
+            x = down(VK_LEFT) ? -1 : down(VK_RIGHT) ? 1 : 0;
+            y = down(VK_UP) ? -1 : down(VK_DOWN) ? 1 : 0;
+        } else if (open) {
+            s_was_typing = false;
             for (auto& k : kKeys) if (down(k.key)) buttons |= k.button;
             x = down(VK_LEFT) || down('A') ? -1 : down(VK_RIGHT) || down('D') ? 1 : 0;
             y = down(VK_UP) || down('W') ? -1 : down(VK_DOWN) || down('S') ? 1 : 0;
@@ -172,6 +187,7 @@ namespace MCC::Guide {
     }
 
     static void ClosePersonal() {
+        for (int seat = 0; seat < kMaxSeats; ++seat) ProfilePage::Reset(seat);
         for (auto& p : s_personal) p = {};
     }
 
@@ -259,7 +275,23 @@ namespace MCC::Guide {
     }
 
     static std::string TeamWarning(int seat) {
-        return std::string(TeamName(Settings::State().teamIndex[seat])) + " would be empty, and a team match would end.";
+        return std::string(TeamName(Settings::State().seats[seat].team)) + " would be empty, and a team match would end.";
+    }
+
+    // Another person sits there now: on the Players screen their seat shows who.
+    static void SomeoneElse(int seat, bool in_view, ULONGLONG now) {
+        auto& p = s_personal[seat];
+        p.row = 0;
+        p.flash = now;
+        if (!in_view) p.open = false;
+    }
+
+    // The profile page's own buttons come before the blade's. True: it took them.
+    static bool ProfileInput(int seat, Pad& pad, bool in_view, ULONGLONG now) {
+        if (s_personal[seat].tab != TabProfile) return false;
+        auto did = ProfilePage::Input(seat, pad);
+        if (did == ProfilePage::Did::Chose) SomeoneElse(seat, in_view, now);
+        return did != ProfilePage::Did::Nothing;
     }
 
     // A player's rows, moved through with their own controller. True when the seats moved or everything closed.
@@ -273,6 +305,7 @@ namespace MCC::Guide {
             do p.tab = (p.tab + turn + kTabs) % kTabs; while (!TabShown(p.tab));
             p.row = 0;
             p.warned = 0;
+            ProfilePage::Reset(seat);
             Play(SndPage);
         }
         if (!TabShown(p.tab)) p.tab = TabSettings;
@@ -295,7 +328,13 @@ namespace MCC::Guide {
                 OpenSeats();
                 return true;
             }
-            if (Press(seat, row)) Play(SndSelect);
+            if (p.tab == TabProfile) {
+                auto did = ProfilePage::Press(seat, rows[p.row], now);
+                if (did != ProfilePage::Did::Nothing) Play(SndSelect);
+                if (did == ProfilePage::Did::Chose) SomeoneElse(seat, in_view, now);
+            } else if (Press(seat, row)) {
+                Play(SndSelect);
+            }
         }
         return false;
     }
@@ -328,12 +367,8 @@ namespace MCC::Guide {
             {"Anniversary graphics for 3-4", "Halo CE and Halo 2, from the next mission. Experimental.",
              on(Split::AnniversaryQuadChosen()), true,
              [] { Split::ChooseAnniversaryQuad(!Split::AnniversaryQuadChosen()); }},
-            {"Everyone the same as player 1", "All players use player 1's armour, look speed and buttons.",
-             on(ms.usePlayer0Profile), true,
-             [&ms, setting] {
-                 ms.usePlayer0Profile = !ms.usePlayer0Profile;
-                 setting->b_use_player0_profile = ms.usePlayer0Profile;
-             }},
+            {"Guests the same as player 1", "They use player 1's armour, look speed and buttons. Profiles keep their own.",
+             on(ms.guestsAsPlayer1), true, [&ms] { Settings::ShareGuests(!ms.guestsAsPlayer1); }},
             {"Player 1 on keyboard and mouse", "Their controller is then free for someone else.", on(ms.useKM), true,
              [&ms, setting] {
                  ms.useKM = !ms.useKM;
@@ -381,6 +416,7 @@ namespace MCC::Guide {
                     case GamesPage::Did::Close: return CloseAll();
                 }
             }
+            if (own && ProfileInput(seat, pad, false, now)) continue;
             if (pad.pressed & XINPUT_GAMEPAD_START) return CloseAll();
             if (own) {
                 if (pad.pressed & (XINPUT_GAMEPAD_B | XINPUT_GAMEPAD_Y)) {
@@ -416,9 +452,11 @@ namespace MCC::Guide {
                 }
                 auto& p = s_personal[seat];
                 if (pad.push) PushTeam(seat, pad.push, now);
-                if (pad.pressed & XINPUT_GAMEPAD_Y) {
+                if (pad.pressed & (XINPUT_GAMEPAD_Y | XINPUT_GAMEPAD_X)) {
                     p = {};
+                    ProfilePage::Reset(seat);
                     p.open = true;
+                    if (pad.pressed & XINPUT_GAMEPAD_X) p.tab = p.tab_before = TabProfile;
                     p.flash = now;
                     Play(SndPage);
                     continue;
@@ -459,14 +497,14 @@ namespace MCC::Guide {
                     }
                 }
             } else if (s_page == PageControls) {
-                int count = (int)Settings::Profiles().size();
+                int count = (int)Settings::Layouts().size();
                 if (pad.y) {
                     s_row = (s_row + pad.y + count) % count;
                     Play(SndMove);
                 }
                 if ((pad.pressed & XINPUT_GAMEPAD_A) && seat >= 0) {
-                    Settings::State().controllerProfile[seat] = std::clamp(s_row, 0, count - 1);
-                    Settings::ApplyPlayerMapping(seat);
+                    Settings::State().seats[seat].person().layout = std::clamp(s_row, 0, count - 1);
+                    Settings::ApplyPlayer(seat);
                     MarkChanged(true);
                     Play(SndSelect);
                 }
@@ -536,6 +574,7 @@ namespace MCC::Guide {
 
             if (seat < 0 || !s_personal[seat].open) continue;
             auto& p = s_personal[seat];
+            if (ProfileInput(seat, pad, true, now)) continue;
             if (pad.pressed & (XINPUT_GAMEPAD_B | XINPUT_GAMEPAD_START)) {
                 p = {};
                 ApplyChanges(true);
@@ -553,6 +592,7 @@ namespace MCC::Guide {
         auto now = GetTickCount64();
         ReadPads(now);
         ReadKeyboard(now, s_open);
+        if (!MCC::IsInGame()) Settings::TakeUsualTeams();
 
         // a game of the Games blade is on its way, or over: its page, whatever else shows
         switch (GamesPage::Update(now, s_open && s_page == PageGames)) {
@@ -579,6 +619,7 @@ namespace MCC::Guide {
                     Play(SndClose);
                 } else {
                     s_personal[seat] = {};
+                    ProfilePage::Reset(seat);
                     s_personal[seat].open = true;
                     s_personal[seat].opened = now;
                     Play(SndOpen);
@@ -613,8 +654,25 @@ namespace MCC::Guide {
     }
 
     ImU32 SeatColor(int seat) {
-        int color = Settings::State().playerColors[seat].colors[0];
+        int color = Settings::State().seats[seat].person().colors[0];
         return defaultColors[std::clamp(color, 0, (int)std::size(defaultColors) - 1)];
+    }
+
+    float BadgeWidth(float size, int seat) {
+        return std::max(size, Draw::Width(size * 0.56f, Settings::SeatTag(seat)) + size * 0.5f);
+    }
+
+    float Badge(ImDrawList* dl, float x, float y, float size, int seat, bool filled) {
+        float w = BadgeWidth(size, seat), r = size * 0.5f, text = size * 0.56f;
+        ImU32 color = SeatColor(seat);
+        auto tag = Settings::SeatTag(seat);
+        dl->AddRectFilled({x, y - r}, {x + w, y + r}, filled ? color : IM_COL32(255, 255, 255, 235), r);
+        dl->AddRect({x, y - r}, {x + w, y + r}, IM_COL32(20, 24, 22, 255), r, 0, size * (filled ? 0.1f : 0.17f));
+        if (!filled) dl->AddRect({x, y - r}, {x + w, y + r}, color, r, 0, size * 0.09f); // edged, so white shows on white
+        const auto part = [color](int shift) { return (float)(color >> shift & 0xFF); };
+        bool light = part(IM_COL32_R_SHIFT) * 0.3f + part(IM_COL32_G_SHIFT) * 0.59f + part(IM_COL32_B_SHIFT) * 0.11f > 140;
+        Draw::Text(dl, x + w * 0.5f, y - text * 0.6f, text, filled && !light ? IM_COL32_WHITE : Draw::kInk, tag, Draw::Center);
+        return w;
     }
 
     const Draw::Gradient& TeamFill(int team) { return team ? Draw::kBlue : Draw::kRed; }
@@ -663,10 +721,18 @@ namespace MCC::Guide {
         ImU32 soft = chosen ? IM_COL32(232, 244, 214, 255) : Draw::kSoft;
         float pad = text * 0.6f, left = box.x + pad, right = box.r() - pad;
 
+        if (stacked && row.value.empty() && !row.swatch && !row.button.empty()) { // something to do, not to set
+            float button = Draw::ButtonWidth(text, row.button), w = std::min(Draw::Width(text, row.label), right - left - button) + button + text * 0.3f;
+            float x = box.x + (box.w - w) * 0.5f, y = box.y + (box.h - text * 1.2f) * 0.5f;
+            x += Draw::Text(dl, x, y, text, ink, row.label, Draw::Left, right - left - button) + text * 0.3f;
+            Draw::Button(dl, x, box.y + (box.h - text) * 0.5f, text, row.button);
+            return;
+        }
         if (stacked) {
             float caption = text * 0.8f, total = caption + text * 1.15f;
+            const std::string &above = row.person ? row.value : row.label, &value = row.person ? row.label : row.value;
             float y = box.y + (box.h - total) * 0.45f;
-            Draw::Text(dl, box.x + box.w * 0.5f, y, caption, soft, row.label, Draw::Center, box.w - pad);
+            Draw::Text(dl, box.x + box.w * 0.5f, y, caption, soft, above, Draw::Center, box.w - pad);
             y += caption * 1.12f;
             float mid = y + text * 0.58f;
             if (row.turns) {
@@ -675,13 +741,13 @@ namespace MCC::Guide {
             }
             float extra = (row.swatch ? text * 1.2f : 0) + (row.button.empty() ? 0 : Draw::ButtonWidth(text, row.button) + text * 0.3f);
             float room = right - left - text * 1.6f - extra;
-            float w = std::min(Draw::Width(text, row.value), room) + extra, x = box.x + (box.w - w) * 0.5f;
+            float w = std::min(Draw::Width(text, value), room) + extra, x = box.x + (box.w - w) * 0.5f;
             if (row.swatch) {
                 dl->AddRectFilled({x, mid - text * 0.42f}, {x + text * 0.84f, mid + text * 0.42f}, row.swatch, text * 0.15f);
                 dl->AddRect({x, mid - text * 0.42f}, {x + text * 0.84f, mid + text * 0.42f}, Draw::kInk, text * 0.15f, 0, 1.5f);
                 x += text * 1.2f;
             }
-            x += Draw::Text(dl, x, y, text, ink, row.value, Draw::Left, room) + text * 0.3f;
+            x += Draw::Text(dl, x, y, text, ink, value, Draw::Left, room) + text * 0.3f;
             if (!row.button.empty()) Draw::Button(dl, x, mid - text * 0.5f, text, row.button);
             return;
         }
@@ -734,6 +800,7 @@ namespace MCC::Guide {
 
     static void DrawRows(ImDrawList* dl, const Box& box, float text, int seat, bool in_view, bool stacked, ULONGLONG now) {
         auto& p = s_personal[seat];
+        if (p.tab == TabProfile && ProfilePage::Typing(seat)) return ProfilePage::Draw(dl, box, text, seat, !in_view, now);
         auto rows = Rows(seat, p.tab, in_view);
         if (rows.empty()) return;
         float ideal = stacked ? text * 2.55f : text * 1.75f, least = stacked ? text * 2.15f : text * 1.3f;
@@ -809,10 +876,10 @@ namespace MCC::Guide {
         float bar = compact ? 50 * u : std::min(70 * u, box.h * 0.2f);
         Draw::Shadow(dl, box, radius, 10 * u);
         dl->AddRectFilled({box.x, box.y}, {box.r(), box.b()}, IM_COL32_WHITE, radius);
-        Draw::Rect(dl, {box.x, box.y, box.w, bar}, lost ? Draw::kSilver : teams ? TeamFill(ms.teamIndex[seat]) : Draw::kGreen,
+        Draw::Rect(dl, {box.x, box.y, box.w, bar}, lost ? Draw::kSilver : teams ? TeamFill(ms.seats[seat].team) : Draw::kGreen,
                    radius, Draw::Top);
         float head = std::min(34 * u, bar * 0.62f);
-        const char* title = lost ? "No signal" : p.open ? TabName(p.tab) : teams ? TeamName(ms.teamIndex[seat]) : "Playing";
+        const char* title = lost ? "No signal" : p.open ? TabName(p.tab) : teams ? TeamName(ms.seats[seat].team) : "Playing";
         Draw::Text(dl, box.x + box.w * 0.5f, box.y + (bar - head * 1.2f) * 0.5f, head, IM_COL32_WHITE, title, Draw::Center);
         if (!lost && (teams || p.open)) {
             if (p.open) {
@@ -831,10 +898,11 @@ namespace MCC::Guide {
                         IM_COL32(255, 255, 255, (int)(255 * flash)), radius + 3 * u, 0, 7 * u);
 
         Box in{box.x + 14 * u, box.y + bar + 8 * u, box.w - 28 * u, box.h - bar - 20 * u};
-        std::string name = "Player " + std::to_string(seat + 1);
+        std::string name = Settings::SeatName(seat);
         bool waits = seat >= Split::Extra::ShownSeats() && MCC::IsInGame();
         std::string status = lost ? "Controller lost" : waits ? "Not in this game" : keyboard ? "Keyboard and mouse"
                            : MCC::IsInGame() ? "Playing" : seat >= Split::kGameSeats ? "Multiplayer only" : "Ready";
+        if (!lost) status = (ms.seats[seat].profile ? Settings::SeatTag(seat) : "Guest") + " \xC2\xB7 " + status;
         if (compact) {
             DrawSmallSeat(dl, in, seat, lost, name, status, text, u, now);
             return;
@@ -842,8 +910,8 @@ namespace MCC::Guide {
         if (p.open && !lost) {
             float line = text * 0.95f;
             Draw::Text(dl, in.x + in.w * 0.5f, in.y, line, Draw::kSoft, name, Draw::Center);
-            float back = text * 1.2f;
-            Hints(dl, in.x + in.w * 0.5f, in.b() - back, back, in.w, Draw::kInk, {{"B", "Back"}}, true);
+            float back = p.tab == TabProfile && ProfilePage::Typing(seat) ? 0 : text * 1.2f;
+            if (back) Hints(dl, in.x + in.w * 0.5f, in.b() - back, back, in.w, Draw::kInk, {{"B", "Back"}}, true);
             float bottom = in.b() - back * 1.35f;
             if (p.warned) bottom -= DrawWarning(dl, in.x, bottom, in.w, text * 0.85f, TeamWarning(seat), p.warned) + 6 * u;
             else if (p.hold && Split::HowToLeave(seat) == Split::LeaveRule::MayEndMatch)
@@ -882,7 +950,7 @@ namespace MCC::Guide {
 
     static bool OnOneTeam() {
         auto& ms = Settings::State();
-        return std::all_of(ms.teamIndex, ms.teamIndex + Split::Seats(), [&](int team) { return team == ms.teamIndex[0]; });
+        return std::all_of(ms.seats, ms.seats + Split::Seats(), [&](auto& seat) { return seat.team == ms.seats[0].team; });
     }
 
     // ---- the pages
@@ -918,7 +986,7 @@ namespace MCC::Guide {
     }
 
     static void DrawControls(ImDrawList* dl, const Box& page, float u) {
-        auto& profiles = Settings::Profiles();
+        auto& profiles = Settings::Layouts();
         auto& ms = Settings::State();
         int count = (int)profiles.size(), chosen = std::clamp(s_row, 0, count - 1);
         float list = page.w * 0.36f, h = 66 * u;
@@ -929,11 +997,11 @@ namespace MCC::Guide {
             else Draw::Groove(dl, box.x, box.r(), box.b(), u);
             float right = box.r() - 14 * u; // who plays with it
             for (int seat = Split::Seats() - 1; seat >= 0; --seat) {
-                if (ms.controllerProfile[seat] != i) continue;
-                float d = 38 * u;
-                dl->AddCircleFilled({right - d * 0.5f, box.y + box.h * 0.5f}, d * 0.5f, IM_COL32(45, 51, 48, 255));
-                Draw::Text(dl, right - d * 0.5f, box.y + box.h * 0.5f - 15 * u, 26 * u, IM_COL32_WHITE, std::to_string(seat + 1), Draw::Center);
-                right -= d + 6 * u;
+                if (ms.seats[seat].person().layout != i) continue;
+                float d = 38 * u, w = BadgeWidth(d, seat);
+                if (right - w < box.x + box.w * 0.4f) break;
+                Badge(dl, right - w, box.y + box.h * 0.5f, d, seat, true);
+                right -= w + 6 * u;
             }
             Draw::Text(dl, box.x + 20 * u, box.y + 10 * u, 32 * u, Draw::kInk, profiles[i].name,
                        Draw::Left, right - box.x - 34 * u);
@@ -942,13 +1010,13 @@ namespace MCC::Guide {
         Box sheet{page.x + list + 36 * u, page.y, page.w - list - 36 * u, page.h};
         Draw::Plate(dl, sheet, 14 * u, u);
         auto& names = *CGamepadMapping::ButtonNames();
-        int actions = Settings::k_profileActionCount, half = (actions + 1) / 2;
+        int actions = Settings::k_layoutActionCount, half = (actions + 1) / 2;
         float col = (sheet.w - 60 * u) * 0.5f, line = std::min((sheet.h - 30 * u) / half, 84 * u);
         for (int a = 0; a < actions; ++a) {
             float x = sheet.x + 24 * u + (a / half) * (col + 12 * u), y = sheet.y + 15 * u + (a % half) * line;
-            int button = Settings::ProfileButton(profiles[chosen].buttons, a);
+            int button = Settings::LayoutButton(profiles[chosen].buttons, a);
             const char* name = button < 0 || button >= (int)names.size() ? "None" : names[button];
-            Draw::Text(dl, x, y + line * 0.5f - 34 * u, 24 * u, Draw::kSoft, Settings::ProfileActionName(a), Draw::Left, col);
+            Draw::Text(dl, x, y + line * 0.5f - 34 * u, 24 * u, Draw::kSoft, Settings::LayoutActionName(a), Draw::Left, col);
             Draw::Text(dl, x, y + line * 0.5f - 8 * u, 30 * u, Draw::kInk, name, Draw::Left, col);
         }
     }
@@ -957,7 +1025,7 @@ namespace MCC::Guide {
         Box box = page.Inset(page.w * 0.12f, page.h * 0.12f);
         Draw::Plate(dl, box, 16 * u, u);
         float x = box.x + 50 * u, w = box.w - 100 * u, y = box.y + 44 * u;
-        y += Draw::Paragraph(dl, x, y, w, 36 * u, Draw::kInk, "Armour pieces, player names, button editing, field of view, spawning and "
+        y += Draw::Paragraph(dl, x, y, w, 36 * u, Draw::kInk, "Armour pieces, button editing, field of view, spawning and "
                              "developer tools are in the advanced menu.") + 26 * u;
         y += Draw::Paragraph(dl, x, y, w, 32 * u, Draw::kSoft, "It needs a mouse, or player 1's right stick to move the pointer and RB "
                              "to click. F1 opens it too.") + 44 * u;
@@ -1049,6 +1117,7 @@ namespace MCC::Guide {
         buttons.x = {"LB RB", "Blades"};
         if (s_page == PagePlayers) {
             buttons.y = {"Y", "Your settings"};
+            buttons.middle.push_back({"X", "Profile"});
             buttons.b = {"B", "Hold to leave"};
             if (Split::Seats() < Split::MaxSeats()) buttons.a = {"A", "Join"};
             if (TeamsOffered()) buttons.middle.push_back({"<>", "Switch team"});
@@ -1079,8 +1148,8 @@ namespace MCC::Guide {
         // the whole height of the view, off its top and bottom, against its right side
         Draw::Blades blades;
         blades.area = {view.x + view.z - w, view.y, w, h};
-        static const Draw::Skin* const kSkins[kTabs] = {&Draw::kGamesGreen, &Draw::kLiveOrange, &Draw::kMediaBlue};
-        static constexpr const char* kNames[kTabs] = {"settings", "armour", "hud"};
+        static const Draw::Skin* const kSkins[kTabs] = {&Draw::kSystemPurple, &Draw::kGamesGreen, &Draw::kLiveOrange, &Draw::kMediaBlue};
+        static constexpr const char* kNames[kTabs] = {"profile", "settings", "armour", "hud"};
         for (int t = 0; t < kTabs; ++t)
             if (TabShown(t)) {
                 if (t == p.tab) blades.open = (int)blades.tabs.size();
@@ -1099,15 +1168,18 @@ namespace MCC::Guide {
         int content = dl->VtxBuffer.Size;
         float title = 36 * s, text = 31 * s, hint = 35 * s;
         const Box& head = page.header;
-        float tw = Draw::Engraved(dl, head.x, head.y + 11 * s, title, "Player " + std::to_string(seat + 1));
+        float tw = Draw::Engraved(dl, head.x, head.y + 11 * s, title, Settings::SeatName(seat));
         bool notice = !s_notice.empty() && now - s_notice_at < 4000;
         if (notice) Draw::Engraved(dl, head.x + tw + 14 * s, head.y + 20 * s, 25 * s, s_notice, Draw::Left, head.w - tw - 14 * s);
         else Draw::Engraved(dl, head.r(), head.y + 20 * s, 25 * s, TabName(p.tab), Draw::Right);
         constexpr ImU32 kWhite = IM_COL32(252, 253, 250, 255);
+        bool typing = p.tab == TabProfile && ProfilePage::Typing(seat);
         float hy = page.footer.y + (page.footer.h - hint) * 0.5f;
-        Hints(dl, page.footer.x, hy, hint, page.footer.w * 0.6f, kWhite, {{"LB RB", "Blades"}}, false);
-        Draw::Button(dl, page.footer.r() - hint, hy, hint, "B");
-        Draw::Engraved(dl, page.footer.r() - hint * 1.2f, hy + hint * 0.1f, hint * 0.74f, "Close", Draw::Right);
+        if (!typing) { // the letters have hints of their own
+            Hints(dl, page.footer.x, hy, hint, page.footer.w * 0.6f, kWhite, {{"LB RB", "Blades"}}, false);
+            Draw::Button(dl, page.footer.r() - hint, hy, hint, "B");
+            Draw::Engraved(dl, page.footer.r() - hint * 1.2f, hy + hint * 0.1f, hint * 0.74f, "Close", Draw::Right);
+        }
         const Box& in = page.body;
         float bottom = in.b();
         if (p.warned) bottom -= DrawWarning(dl, in.x, bottom, in.w, text * 0.85f, TeamWarning(seat), p.warned) + 6 * s;
@@ -1140,16 +1212,16 @@ namespace MCC::Guide {
         for (int i = 0; i < kMaxPads; ++i) {
             if (!s_prompt[i]) continue;
             std::string who = "Controller " + std::to_string(i + 1);
-            Toast(dl, y, u, "A", lost >= 0 ? who + ": press A to take over from player " + std::to_string(lost + 1)
+            Toast(dl, y, u, "A", lost >= 0 ? who + ": press A to take over from " + Settings::SeatName(lost)
                                            : who + ": press A to drop in", Ease(s_prompt[i], now, 300.0f));
             y += 96 * u;
         }
         if (lost >= 0 && y == 40 * u && !AlphaRing::Global::Global()->show_imgui)
-            Toast(dl, y, u, nullptr, "Player " + std::to_string(lost + 1) + "'s controller is lost", 1.0f, Draw::kSilver);
+            Toast(dl, y, u, nullptr, Settings::SeatName(lost) + "'s controller is lost", 1.0f, Draw::kSilver);
         if (s_dropped_seat >= 0 && now - s_drop_in < 4000) {
-            std::string text = "Player " + std::to_string(s_dropped_seat + 1) + " is in";
+            std::string text = Settings::SeatName(s_dropped_seat) + " is in";
             WORD combo = g_menuConfig.controllerComboMask;
-            if (combo == (XINPUT_GAMEPAD_START | XINPUT_GAMEPAD_LEFT_THUMB)) text += " \xC2\xB7 Start + left stick click for your settings";
+            if (combo == (XINPUT_GAMEPAD_START | XINPUT_GAMEPAD_LEFT_THUMB)) text += " \xC2\xB7 Start + left stick click for your settings or profile";
             Toast(dl, y, u, nullptr, text, Ease(s_drop_in, now, 300.0f));
         }
     }

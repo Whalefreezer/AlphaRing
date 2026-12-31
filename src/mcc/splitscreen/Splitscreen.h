@@ -1,6 +1,5 @@
 #pragma once
 
-struct CUserProfile;
 struct _XINPUT_GAMEPAD;
 struct _XINPUT_STATE;
 class CPatch;
@@ -31,9 +30,6 @@ namespace MCC::Splitscreen {
     // player's controller in place before the count, which they publish with a release store, so a reader on the game
     // thread that sees the count sees the controller too.
     int PlayerCount();
-    // A player's species (Spartan or Elite) chosen in the Players window, back on their AlphaRing profile after it was
-    // copied over from player 1's (CGameManager::apply_profiles, Reach's armour sync); nothing if none was chosen.
-    void ApplySpecies(int index, CUserProfile& profile);
 }
 
 namespace MCC::Splitscreen {
@@ -131,10 +127,8 @@ namespace MCC::Splitscreen {
     LeaveRule HowToLeave(int seat);
     bool LeaveSeat(int seat); // everyone after them moves up a seat with their own settings
 
-    // Spartan or Elite: whether the seat has a profile of its own to choose it in, and the choice (-1: the profile's).
+    // Spartan or Elite: whether the seat has a profile of its own to choose it in, and the choice.
     bool SeatOwnsProfile(int seat);
     bool SeatElite(int seat);
     void ToggleSeatSpecies(int seat);
-    int Species(int seat);
-    void RestoreSpecies(int seat, int species);
 }

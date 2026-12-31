@@ -6,6 +6,7 @@
 
 #include "global/Global.h"
 #include "input/MenuConfig.h"
+#include "mcc/settings/MenuSettings.h"
 #include "mcc/mcc.h"
 #include "mcc/CGameGlobal.h"
 #include "mcc/CGameManager.h"
@@ -243,8 +244,8 @@ namespace MCC::Spawn {
 
             ImGui::Text("In front of:");
             for (int i = 0; i < player_count; ++i) {
-                char label[16];
-                snprintf(label, sizeof(label), "Player %d", i + 1);
+                char label[64];
+                snprintf(label, sizeof(label), "%s###player%d", AlphaRing::MenuSettings::SeatName(i).c_str(), i);
                 ImGui::SameLine();
                 ImGui::RadioButton(label, &player, i);
             }

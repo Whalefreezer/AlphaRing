@@ -272,8 +272,8 @@ namespace MCC::Splitscreen {
         }
     }
 
-    static bool ProfileCombo(const char* label, int* index) {
-        auto& profiles = Settings::Profiles();
+    static bool LayoutCombo(const char* label, int* index) {
+        auto& profiles = Settings::Layouts();
         const char* preview = (*index >= 0 && *index < (int)profiles.size()) ? profiles[*index].name.c_str() : "";
         bool changed = false;
         if (ImGui::BeginCombo(label, preview)) {
@@ -315,38 +315,39 @@ namespace MCC::Splitscreen {
     // The per-player settings the Xbox menu has too.
     static void SharedPlayerContext(int index) {
         auto& ms = Settings::State();
+        auto& person = ms.seats[index].person();
 
         ImGui::PushItemWidth(200);
 
-        if (ProfileCombo("Controller Profile", &ms.controllerProfile[index])) {
-            Settings::ApplyPlayerMapping(index);
+        if (LayoutCombo("Button Layout", &person.layout)) {
+            Settings::ApplyPlayer(index);
             ReloadSettings();
             Settings::Save();
         }
 
-        if (ImGui::SliderInt("Look Sensitivity", &ms.sensitivity[index], 1, 10)) {
-            Settings::ApplyPlayerControls(index);
+        if (ImGui::SliderInt("Look Sensitivity", &person.look_speed, 1, 10)) {
+            Settings::ApplyPlayer(index);
             ReloadSettings();
         }
         if (ImGui::IsItemDeactivatedAfterEdit())
             Settings::Save();
 
-        if (ImGui::Checkbox("Inverted Look", &ms.invert[index])) {
-            Settings::ApplyPlayerControls(index);
+        if (ImGui::Checkbox("Inverted Look", &person.inverted)) {
+            Settings::ApplyPlayer(index);
             ReloadSettings();
             Settings::Save();
         }
 
         const char* teams[] = {"Red Team", "Blue Team"};
-        if (ImGui::Combo("Team", &ms.teamIndex[index], teams, IM_ARRAYSIZE(teams))) {
+        if (ImGui::Combo("Team", &ms.seats[index].team, teams, IM_ARRAYSIZE(teams))) {
             Settings::ApplyPlayerTeam(index);
             Settings::Save();
         }
 
         const char* colorLabels[] = {"Primary Color", "Secondary Color", "Tertiary Color"};
         for (int c = 0; c < 3; ++c) {
-            if (ColorCombo(colorLabels[c], &ms.playerColors[index].colors[c])) {
-                Settings::ApplyPlayerColors(index);
+            if (ColorCombo(colorLabels[c], &person.colors[c])) {
+                Settings::ApplyPlayer(index);
                 ReloadSettings();
                 Settings::Save();
             }
@@ -358,7 +359,7 @@ namespace MCC::Splitscreen {
     // One game's armor for a player: its characters, Use Game Armor, the
     // ServiceTag and the armor pickers, which only offer that game's items.
     // Saved per game, and applied only while that game runs.
-    static void ArmorGameContext(int index, CGameManager::Profile_t* p_profile, int game) {
+    static void ArmorGameContext(int index, int game) {
         using Selected = std::array<std::array<int, Settings::ArmorGameCount>, kMaxSeats>;
         static Selected selected = [] { Selected none; for (auto& games : none) games.fill(-1); return none; }();
         int& chosen = selected[index][game];
@@ -370,9 +371,9 @@ namespace MCC::Splitscreen {
         if (chosen >= (int)characters.size() || (chosen >= 0 && characters[chosen].game != game))
             chosen = -1;
 
-        std::string name = Settings::CharacterName(p_profile->name);
+        std::string player = Settings::SeatName(index), name = Settings::CharacterName(player);
         if (ImGui::Button("Save Character")) {
-            chosen = Settings::SaveCharacter(name, game, armor, p_profile->name);
+            chosen = Settings::SaveCharacter(name, game, armor, player);
             Settings::Save();
         }
         if (ImGui::IsItemHovered())
@@ -387,7 +388,7 @@ namespace MCC::Splitscreen {
                 ImGui::PushID(i);
                 if (ImGui::Selectable(characters[i].name.c_str(), chosen == i)) {
                     chosen = i;
-                    Settings::LoadCharacter(i, index, p_profile->name, (int)std::size(p_profile->name));
+                    Settings::LoadCharacter(i, index);
                     changed = true;
                 }
                 ImGui::PopID();
@@ -410,8 +411,7 @@ namespace MCC::Splitscreen {
             Settings::ClearArmor(index, game);
             Settings::Save();
             if (current) {
-                CGameManager::apply_profiles();
-                Settings::ApplyAll(false, Settings::State().teamIndex); // no team was picked here
+                Settings::SeatChanged(index); // from the game's own up
                 ReloadSettings();
             }
         }
@@ -421,7 +421,7 @@ namespace MCC::Splitscreen {
         ImGui::EndDisabled();
         ImGui::Separator();
 
-        // ServiceTag: up to four characters, none = the game's own
+        // ServiceTag: up to four characters for this game alone, none = the player's tag, or the game's own
         int tag_index = Settings::ArmorServiceTagIndex();
         char tag[5] = {};
         for (int i = 0; i < 4; ++i)
@@ -441,23 +441,23 @@ namespace MCC::Splitscreen {
         if (changed) {
             Settings::Save();
             if (current) {
-                Settings::ApplyArmor(index, p_profile->profile);
+                Settings::ApplyPlayer(index);
                 ReloadSettings();
             }
         }
     }
 
-    // Edits the buttons of controller profile `profile` - a Reset to Defaults
+    // Edits the buttons of layout `profile` - a Reset to Defaults
     // button and a row per action - for every player using it, and saves.
     // `owner` tells apart the places it's shown, so a bind started in one
     // doesn't show up in another; `controller` is the pad a bind listens to.
-    static void ProfileButtonsContext(const char* owner, int profile, int controller) {
+    static void LayoutButtonsContext(const char* owner, int profile, int controller) {
         static std::string bind_owner;
         static int bind_profile = -1;
         static int bind_action = -1;
         static bool bind_armed = false; // the bind waits for every button to be let go first
 
-        auto& profiles = Settings::Profiles();
+        auto& profiles = Settings::Layouts();
         if (profile < 0 || profile >= (int)profiles.size())
             return;
         auto& buttons = profiles[profile].buttons;
@@ -468,7 +468,7 @@ namespace MCC::Splitscreen {
         ImGui::PushID(owner);
 
         if (ImGui::Button("Reset to Defaults")) {
-            Settings::ResetProfile(profile);
+            Settings::ResetLayout(profile);
             if (binding_here) bind_action = -1;
             ReloadSettings();
             Settings::Save();
@@ -482,17 +482,17 @@ namespace MCC::Splitscreen {
             if (pressed < 0) {
                 bind_armed = true;
             } else if (bind_armed) {
-                Settings::ProfileButton(buttons, bind_action) = static_cast<CGamepadMapping::eButton>(pressed);
+                Settings::LayoutButton(buttons, bind_action) = static_cast<CGamepadMapping::eButton>(pressed);
                 bind_action = -1;
                 changed = true;
             }
         }
 
-        for (int a = 0; a < Settings::k_profileActionCount; ++a) {
+        for (int a = 0; a < Settings::k_layoutActionCount; ++a) {
             ImGui::PushID(a);
-            auto& button = Settings::ProfileButton(buttons, a);
+            auto& button = Settings::LayoutButton(buttons, a);
             if (binding_here && bind_action == a) {
-                ImGui::Text("%s:", Settings::ProfileActionName(a));
+                ImGui::Text("%s:", Settings::LayoutActionName(a));
                 ImGui::SameLine();
                 ImGui::TextColored(ImVec4(1.0f, 1.0f, 0.0f, 1.0f), "Press button...");
                 ImGui::SameLine();
@@ -502,7 +502,7 @@ namespace MCC::Splitscreen {
                 // None (-1) shows as the last entry
                 int value = (button == CGamepadMapping::None) ? 16 : static_cast<int>(button);
                 ImGui::PushItemWidth(150);
-                if (ImGui::Combo(Settings::ProfileActionName(a), &value, button_names->data(), (int)button_names->size())) {
+                if (ImGui::Combo(Settings::LayoutActionName(a), &value, button_names->data(), (int)button_names->size())) {
                     button = (value == 16) ? CGamepadMapping::None : static_cast<CGamepadMapping::eButton>(value);
                     changed = true;
                 }
@@ -521,9 +521,65 @@ namespace MCC::Splitscreen {
         ImGui::PopID();
 
         if (changed) {
-            Settings::ReapplyProfile(profile);
+            Settings::ReapplyLayout(profile);
             ReloadSettings();
             Settings::Save();
+        }
+    }
+
+    // Who sits there: a profile or a guest (mcc/settings/Profiles.cpp), their name and tag.
+    static void PersonContext(int index) {
+        auto& seat = Settings::State().seats[index];
+        const auto changed = [] {
+            ReloadSettings();
+            Settings::Save();
+        };
+        ImGui::PushItemWidth(200);
+        if (ImGui::BeginCombo("Profile", seat.profile ? seat.profile->person.name.c_str() : "Guest")) {
+            Settings::Profile* chosen = seat.profile;
+            if (ImGui::Selectable("Guest", !seat.profile)) chosen = nullptr;
+            for (auto& profile : Settings::People()) {
+                ImGui::PushID(profile.get());
+                int at = Settings::SeatOfProfile(*profile);
+                std::string label = profile->person.name;
+                if (at >= 0 && at != index) label += " (swap with player " + std::to_string(at + 1) + ")";
+                if (ImGui::Selectable(label.c_str(), at == index)) chosen = profile.get();
+                ImGui::PopID();
+            }
+            ImGui::EndCombo();
+            if (chosen != seat.profile) {
+                Settings::Choose(index, chosen);
+                changed();
+            }
+        }
+
+        // taken once typed: a profile always has a name, and one of its own
+        static char typed[64];
+        auto& person = seat.person();
+        char name[64], tag[Settings::kLongestTag + 1];
+        snprintf(name, sizeof(name), "%s", person.name.c_str());
+        if (ImGui::InputTextWithHint("Name", Settings::SeatName(index).c_str(), name, sizeof(name)))
+            snprintf(typed, sizeof(typed), "%s", name);
+        if (ImGui::IsItemDeactivatedAfterEdit() && (!seat.profile || (*typed && !Settings::NameTaken(typed, seat.profile)))) {
+            person.name = typed;
+            Settings::ApplyPlayer(index);
+            changed();
+        }
+        snprintf(tag, sizeof(tag), "%s", person.tag.c_str());
+        if (ImGui::InputText("Tag", tag, sizeof(tag), ImGuiInputTextFlags_CharsUppercase | ImGuiInputTextFlags_CharsNoBlank)) {
+            Settings::SetTag(person, tag);
+            Settings::ApplyPlayer(index);
+        }
+        if (ImGui::IsItemDeactivatedAfterEdit()) changed();
+        ImGui::PopItemWidth();
+        if (!seat.profile) {
+            ImGui::BeginDisabled(person.name.empty() || Settings::NameTaken(person.name));
+            if (ImGui::Button("Make a profile of this player")) {
+                Settings::Create(index, std::string(person.name),
+                                 person.tag.empty() ? Settings::SuggestTag(person.name) : std::string(person.tag));
+                changed();
+            }
+            ImGui::EndDisabled();
         }
     }
 
@@ -536,11 +592,7 @@ namespace MCC::Splitscreen {
         if (p_profile == nullptr)
             return;
 
-        ImGui::PushItemWidth(200);
-        String::convert(buffer, p_profile->name, 1024);
-        if (ImGui::InputText("Name", buffer, sizeof(buffer)))
-            String::convert(p_profile->name, buffer, 1024);
-        ImGui::PopItemWidth();
+        PersonContext(index);
 
         ImGui::BeginDisabled(!index && p_setting->b_player0_use_km);
 
@@ -587,7 +639,7 @@ namespace MCC::Splitscreen {
         if (s_binding_player == index) s_binding_frame = ImGui::GetFrameCount(); // BindPending
 
         if (p_profile->controller_index != controller_index) {
-            ms.controllerIndex[index] = p_profile->controller_index;
+            ms.seats[index].pad = p_profile->controller_index;
             Settings::Save();
         }
 
@@ -595,30 +647,30 @@ namespace MCC::Splitscreen {
 
         SharedPlayerContext(index);
 
-        bool is_disabled = (!index && !p_setting->b_override_profile) || (index && p_setting->b_use_player0_profile);
+        bool is_disabled = (!index && !p_setting->b_override_profile && !Settings::HasProfile(0)) || Settings::SharesPlayerOne(index);
 
         if (ImGui::CollapsingHeader("Gamepad Mapping")) {
             ImGui::Indent();
             ImGui::BeginDisabled(is_disabled);
 
             ImGui::PushItemWidth(200);
-            if (ProfileCombo("Controller Profile##mapping", &ms.controllerProfile[index])) {
-                Settings::ApplyPlayerMapping(index);
+            if (LayoutCombo("Button Layout##mapping", &ms.seats[index].person().layout)) {
+                Settings::ApplyPlayer(index);
                 ReloadSettings();
                 Settings::Save();
             }
             ImGui::PopItemWidth();
             if (ImGui::IsItemHovered())
-                ImGui::SetTooltip("Changing a button below changes this profile for every player using it");
+                ImGui::SetTooltip("Changing a button below changes this layout for every player using it");
 
             // binds listen to this player's own controller
             int controller = (p_profile->controller_index >= 0) ? p_profile->controller_index : 0;
             char owner[16];
             snprintf(owner, sizeof(owner), "player%d", index);
-            ProfileButtonsContext(owner, ms.controllerProfile[index], controller);
+            LayoutButtonsContext(owner, ms.seats[index].person().layout, controller);
 
             if (ImGui::TreeNode("Other Actions")) {
-                ImGui::TextDisabled("Not part of a controller profile: this player only, and not saved");
+                ImGui::TextDisabled("Not part of a button layout: this player only, and not saved");
                 p_profile->mapping.ImGuiContext(true);
                 ImGui::TreePop();
             }
@@ -633,7 +685,7 @@ namespace MCC::Splitscreen {
                 ImGui::PushID(game);
                 if (ImGui::CollapsingHeader(Settings::ArmorGameName(game))) {
                     ImGui::Indent();
-                    ArmorGameContext(index, p_profile, game);
+                    ArmorGameContext(index, game);
                     ImGui::Unindent();
                 }
                 ImGui::PopID();
@@ -654,8 +706,8 @@ namespace MCC::Splitscreen {
 
             if (p_profile->profile.LookControlsInverted != invert ||
                 p_profile->profile.VerticalLookSensitivity != sensitivity) {
-                ms.invert[index] = p_profile->profile.LookControlsInverted;
-                ms.sensitivity[index] = p_profile->profile.VerticalLookSensitivity;
+                ms.seats[index].person().inverted = p_profile->profile.LookControlsInverted;
+                ms.seats[index].person().look_speed = p_profile->profile.VerticalLookSensitivity;
                 Settings::Save();
             }
 
@@ -671,8 +723,8 @@ namespace MCC::Splitscreen {
 
         if (ImGui::BeginMenuBar()) {
             if (ImGui::BeginMenu("Options")) {
-                if (ImGui::MenuItem("Use player1's profile", nullptr, &p_setting->b_use_player0_profile)) {
-                    ms.usePlayer0Profile = p_setting->b_use_player0_profile;
+                if (ImGui::MenuItem("Guests use player 1's look and controls", nullptr, &p_setting->b_use_player0_profile)) {
+                    Settings::ShareGuests(p_setting->b_use_player0_profile);
                     Settings::Save();
                 }
                 if (ImGui::MenuItem("Enable K/M for player1", nullptr, &p_setting->b_player0_use_km)) {
@@ -729,8 +781,7 @@ namespace MCC::Splitscreen {
 
         if (ImGui::BeginTabBar("Players")) {
             for (int i = 0; i < ms.playerCount; ++i) {
-                sprintf(buffer, "Player %d", i + 1);
-                if (ImGui::BeginTabItem(buffer)) {
+                if (ImGui::BeginTabItem((Settings::SeatName(i) + "###" + std::to_string(i)).c_str())) {
                     ProfileContext(i);
                     ImGui::EndTabItem();
                 }

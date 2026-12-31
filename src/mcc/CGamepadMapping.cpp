@@ -190,7 +190,7 @@ void CGamepadMapping::ImGuiContext(bool profileActionsHidden) {
     }
 
     for (int i = 0; i < action_names.size(); ++i) {
-        if (profileActionsHidden && AlphaRing::MenuSettings::IsProfileAction(i))
+        if (profileActionsHidden && AlphaRing::MenuSettings::IsLayoutAction(i))
             continue;
         auto name = action_names.at(i);
         if (name == nullptr) {

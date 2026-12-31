@@ -25,20 +25,20 @@ namespace MCC::Splitscreen::Extra {
         auto& state = AlphaRing::MenuSettings::State();
         for (int extra = 0; extra < kExtras; ++extra) {
             int seat = kGameSeats + extra;
-            s_pads[extra] = state.controllerIndex[seat];
+            s_pads[extra] = state.seats[seat].pad;
             auto own = CGameManager::get_profile(seat);
-            auto look = CGameManager::get_profile(state.usePlayer0Profile ? 0 : seat);
+            auto look = CGameManager::get_profile(AlphaRing::MenuSettings::SharesPlayerOne(seat) ? 0 : seat);
             auto& kept = s_settings[extra]; // written on this thread only
             wchar_t name[sizeof(kept.name) / sizeof(wchar_t)] = {};
             wcsncpy_s(name, own->name, _TRUNCATE);
-            if (kept.version && kept.id == own->id && kept.team == state.teamIndex[seat] && !wcscmp(kept.name, name) &&
+            if (kept.version && kept.id == own->id && kept.team == state.seats[seat].team && !wcscmp(kept.name, name) &&
                 !memcmp(&kept.profile, &look->profile, sizeof(kept.profile)) &&
                 !memcmp(&kept.mapping, &look->mapping, sizeof(kept.mapping)))
                 continue;
             AcquireSRWLockExclusive(&s_lock);
             ++kept.version;
             kept.id = own->id;
-            kept.team = state.teamIndex[seat];
+            kept.team = state.seats[seat].team;
             memcpy(kept.name, name, sizeof(name));
             memcpy(&kept.profile, &look->profile, sizeof(kept.profile));
             memcpy(&kept.mapping, &look->mapping, sizeof(kept.mapping));

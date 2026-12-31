@@ -19,6 +19,7 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cstdint>
 #include <fstream>
 #include <iterator>
@@ -37,7 +38,7 @@ namespace AlphaRing::MenuSettings {
     // "ARMS" - files from before the menus were united start with playerCount
     // (1-4) instead and hold the menu state alone.
     static constexpr uint32_t k_magic = 0x534D5241;
-    // 3 added usePlayer0Profile to the menu state block, 4 the per-player armor,
+    // 3 added guestsAsPlayer1 to the menu state block, 4 the per-player armor,
     // 5 the characters' player names, 6 the players' names, 7 the profiles'
     // built-in index, 8 the per-game armor and the characters' game, 9
     // useBlackBars to the menu state block
@@ -47,8 +48,9 @@ namespace AlphaRing::MenuSettings {
     // stop reading before it, so either can open the other's file. "ARSP"; append fields only, and raise the version.
     static constexpr uint32_t k_extraMagic = 0x50535241;
     // 1: hot join, then each of the first four players' species and HUD; 2 added the seats beyond the first four, which
-    // every block before this one has no room for, and the controllers beyond XInput's four; 3 the vote after a game
-    static constexpr uint32_t k_extraVersion = 3;
+    // every block before this one has no room for, and the controllers beyond XInput's four; 3 the vote after a game;
+    // 4 the profiles sitting in the first four seats, and the guests' tags. The settings by seat in all of this are the guests'.
+    static constexpr uint32_t k_extraVersion = 4;
 
     // In the file, "no controller" for one of the first four players: other builds know controllers 0 to 3 only.
     static constexpr int k_fileNoPad = 4;
@@ -57,12 +59,12 @@ namespace AlphaRing::MenuSettings {
     static constexpr uint32_t k_maxEntries = 1024;
     static constexpr uint32_t k_maxString = 1024;
 
-    static const char* const k_defaultProfileNames[MenuConfig::k_profileCount] = {
+    static const char* const k_builtinLayoutNames[MenuConfig::k_profileCount] = {
         "Default", "Southpaw", "Boxer", "Green Thumb", "Bumper Jumper", "Recon",
     };
 
     // In file order; append only, so older files keep reading.
-    static const struct { const char* name; CGamepadMapping::eButton ControllerProfileMapping::* field; } k_profileActions[k_profileActionCount] = {
+    static const struct { const char* name; CGamepadMapping::eButton ControllerProfileMapping::* field; } k_layoutActions[k_layoutActionCount] = {
         {"Jump",                     &ControllerProfileMapping::jump},
         {"Switch Grenades",          &ControllerProfileMapping::switchGrenades},
         {"Use Equipment",            &ControllerProfileMapping::useEquipment},
@@ -79,8 +81,8 @@ namespace AlphaRing::MenuSettings {
         {"Multiplayer Scoreboard",   &ControllerProfileMapping::multiplayerScoreboard},
     };
 
-    // The CGamepadMapping actions a controller profile sets, mirrors included.
-    static const struct { int action; CGamepadMapping::eButton ControllerProfileMapping::* field; } k_profileBindings[] = {
+    // The CGamepadMapping actions a layout sets, mirrors included.
+    static const struct { int action; CGamepadMapping::eButton ControllerProfileMapping::* field; } k_layoutBindings[] = {
         {0,  &ControllerProfileMapping::jump},
         {1,  &ControllerProfileMapping::switchGrenades},
         {2,  &ControllerProfileMapping::actionInteract},
@@ -161,7 +163,7 @@ namespace AlphaRing::MenuSettings {
         return v > 0 && v < k_characterFieldCount && k_characterFields[v - 1].field != &CUserProfile::PlayerModelPermutation;
     }
 
-    static std::vector<int> EmptyArmor() {
+    std::vector<int> EmptyArmor() {
         std::vector<int> values(k_armorValueCount, -1);
         for (int i = 0; i < k_serviceTagLength; ++i) values[k_serviceTagValue + i] = 0;
         return values;
@@ -190,39 +192,34 @@ namespace AlphaRing::MenuSettings {
         return split;
     }
 
+    static void PublishSeats();
+
     static std::recursive_mutex s_mutex;
     static bool s_loaded = false;
     // The file is there but couldn't be opened: saving would replace the
     // player's settings with the defaults loaded instead, so saves are refused.
     static bool s_unreadable = false;
     static MenuState s_state;
-    static std::vector<ControllerProfile> s_profiles;
+    static std::vector<ButtonLayout> s_layouts;
     static std::vector<Character> s_characters;
-    static std::vector<int> s_armor[kMaxSeats][ArmorGameCount]; // in Character::values layout; empty = none
-    static std::string s_playerNames[kMaxSeats]; // UTF-8; empty = the default "Player N"
+    static std::atomic<unsigned> s_with_profile{0}; // seats, as bits: for the game's threads
 
     static MenuState DefaultState() {
-        MenuState ms{};
-        ms.playerCount = 1;
-        ms.useKM = false;
-        ms.usePlayer0Profile = false;
-        ms.useBlackBars = true;
+        MenuState ms;
         for (int i = 0; i < kMaxSeats; ++i) {
-            ms.controllerIndex[i] = i;
-            ms.controllerProfile[i] = 0;
-            ms.sensitivity[i] = 3;
-            ms.invert[i] = false;
-            ms.teamIndex[i] = i % 2;
+            auto& seat = ms.seats[i];
+            seat.pad = i;
+            seat.team = i % 2;
             // the first four have always started out alike; the others can be told apart
-            ms.playerColors[i].colors[0] = i < kGameSeats ? 0 : i;
+            seat.guest.colors[0] = i < kGameSeats ? 0 : i;
         }
         return ms;
     }
 
-    static void SeedProfiles() {
-        s_profiles.clear();
+    static void SeedLayouts() {
+        s_layouts.clear();
         for (int i = 0; i < MenuConfig::k_profileCount; ++i)
-            s_profiles.push_back({k_defaultProfileNames[i], g_menuConfig.controllerProfiles[i], i});
+            s_layouts.push_back({k_builtinLayoutNames[i], g_menuConfig.controllerProfiles[i], i});
     }
 
     // ---------------------------------------------------------------- file
@@ -259,29 +256,18 @@ namespace AlphaRing::MenuSettings {
         return true;
     }
 
-    // Of an array with a value for each seat, the ones for the seats the file's first blocks know.
-    template <typename T> static void WriteFirst(std::ostream& os, const T (&values)[kMaxSeats]) {
-        os.write(reinterpret_cast<const char*>(values), sizeof(T) * kGameSeats);
-    }
-
-    template <typename T> static bool ReadFirst(std::istream& is, T (&values)[kMaxSeats]) {
-        return (bool)is.read(reinterpret_cast<char*>(values), sizeof(T) * kGameSeats);
-    }
-
-    // The layout the Xbox menu has always written, kept as the file's first block.
+    // The layout the Xbox menu has always written, kept as the file's first block: field by field, each for four players.
     static void WriteMenuState(std::ostream& os, const MenuState& ms) {
-        int pads[kMaxSeats];
-        for (int i = 0; i < kMaxSeats; ++i)
-            pads[i] = ms.controllerIndex[i] >= 0 && ms.controllerIndex[i] < k_fileNoPad ? ms.controllerIndex[i] : k_fileNoPad;
+        const auto each = [&](auto value) { for (int i = 0; i < kGameSeats; ++i) Write(os, value(ms.seats[i])); };
         Write(os, (std::min)(ms.playerCount, kGameSeats));
         Write(os, (uint8_t)(ms.useKM ? 1 : 0));
-        WriteFirst(os, pads);
-        WriteFirst(os, ms.controllerProfile);
-        WriteFirst(os, ms.sensitivity);
-        for (int i = 0; i < kGameSeats; ++i) Write(os, (uint8_t)(ms.invert[i] ? 1 : 0));
-        WriteFirst(os, ms.teamIndex);
-        WriteFirst(os, ms.playerColors);
-        Write(os, (uint8_t)(ms.usePlayer0Profile ? 1 : 0));
+        each([](const Seat& seat) { return seat.pad >= 0 && seat.pad < k_fileNoPad ? seat.pad : k_fileNoPad; });
+        each([](const Seat& seat) { return seat.guest.layout; });
+        each([](const Seat& seat) { return seat.guest.look_speed; });
+        each([](const Seat& seat) { return (uint8_t)(seat.guest.inverted ? 1 : 0); });
+        each([](const Seat& seat) { return seat.team; });
+        for (int i = 0; i < kGameSeats; ++i) Write(os, ms.seats[i].guest.colors);
+        Write(os, (uint8_t)(ms.guestsAsPlayer1 ? 1 : 0));
         Write(os, (uint8_t)(ms.useBlackBars ? 1 : 0));
     }
 
@@ -300,9 +286,23 @@ namespace AlphaRing::MenuSettings {
         return !saved;
     }
 
-    static void WriteSpeciesAndHud(std::ostream& os, int player) {
-        Write(os, (int8_t)MCC::Splitscreen::Species(player));
-        auto hud = MCC::Hud::Settings(player);
+    // A guest without a name goes by their seat, and by that in the file: AlphaRing always wrote one.
+    static std::string DefaultName(int seat) { return "Player " + std::to_string(seat + 1); }
+    static std::string GuestName(int seat) {
+        auto& name = s_state.seats[seat].guest.name;
+        return name.empty() ? DefaultName(seat) : name;
+    }
+    static bool ReadGuestName(std::istream& is, int seat) {
+        auto& name = s_state.seats[seat].guest.name;
+        if (!ReadString(is, name)) return false;
+        for (int i = 0; i < kMaxSeats; ++i)
+            if (name == DefaultName(i)) name.clear();
+        return true;
+    }
+
+    static void WriteSpeciesAndHud(std::ostream& os, const Person& person) {
+        Write(os, (int8_t)person.species);
+        auto& hud = person.hud;
         Write(os, hud.scale);
         Write(os, (int32_t)hud.area);
         Write(os, (uint8_t)hud.recolor);
@@ -327,25 +327,30 @@ namespace AlphaRing::MenuSettings {
         Write(os, k_extraVersion);
         Write(os, (uint8_t)MCC::Splitscreen::HotJoinChosen());
         Write(os, (uint32_t)kGameSeats);
-        for (int i = 0; i < kGameSeats; ++i) WriteSpeciesAndHud(os, i);
+        for (int i = 0; i < kGameSeats; ++i) WriteSpeciesAndHud(os, s_state.seats[i].guest);
 
         // The seats beyond them, and the first ones' controllers as they are. Not that they were taken: the next launch
         // starts with four at most, and the others join again.
         Write(os, (uint32_t)kMaxSeats);
         Write(os, (uint32_t)ArmorGameCount);
         for (int i = 0; i < kMaxSeats; ++i) {
-            Write(os, (int32_t)s_state.controllerIndex[i]);
+            auto& seat = s_state.seats[i];
+            auto& guest = seat.guest;
+            Write(os, (int32_t)seat.pad);
             if (i < kGameSeats) continue;
-            Write(os, (int32_t)s_state.controllerProfile[i]);
-            Write(os, (int32_t)s_state.sensitivity[i]);
-            Write(os, (uint8_t)s_state.invert[i]);
-            Write(os, (int32_t)s_state.teamIndex[i]);
-            Write(os, s_state.playerColors[i]);
-            for (auto& armor : s_armor[i]) WriteArmor(os, armor);
-            WriteString(os, s_playerNames[i]);
-            WriteSpeciesAndHud(os, i);
+            Write(os, (int32_t)guest.layout);
+            Write(os, (int32_t)guest.look_speed);
+            Write(os, (uint8_t)guest.inverted);
+            Write(os, (int32_t)seat.team);
+            Write(os, guest.colors);
+            for (auto& armor : guest.armor) WriteArmor(os, armor);
+            WriteString(os, GuestName(i));
+            WriteSpeciesAndHud(os, guest);
         }
         Write(os, (uint8_t)MCC::Games::VoteAfter());
+        for (int i = 0; i < kGameSeats; ++i)
+            WriteString(os, s_state.seats[i].profile ? s_state.seats[i].profile->file : std::string());
+        for (auto& seat : s_state.seats) WriteString(os, seat.guest.tag);
     }
 
     // A finite number in range, else what it was.
@@ -356,7 +361,7 @@ namespace AlphaRing::MenuSettings {
         return true;
     }
 
-    static bool ReadSpeciesAndHud(std::istream& is, int player) {
+    static bool ReadSpeciesAndHud(std::istream& is, Person& person) {
         uint32_t elements;
         int32_t area;
         int8_t species;
@@ -373,68 +378,75 @@ namespace AlphaRing::MenuSettings {
                 !ReadFloat(is, element.scale, 0.0f, 10.0f) || !Read(is, hidden)) return false;
             element.hidden = hidden != 0;
         }
-        MCC::Splitscreen::RestoreSpecies(player, species);
-        MCC::Hud::SetSettings(player, hud);
+        person.species = species < 0 ? -1 : species != 0;
+        person.hud = hud;
         return true;
     }
 
     // Unchecked file data, made safe to index with.
-    static void MakeSafe(MenuState& ms, int player) {
-        int& pad = ms.controllerIndex[player];
-        if (pad < 0 || pad >= kMaxPads) pad = kNoPad;
-        ms.teamIndex[player] = ms.teamIndex[player] ? 1 : 0;
-        for (int& color : ms.playerColors[player].colors)
-            color = std::clamp(color, 0, CXboxColorMapping::kColorCount - 1);
+    static void MakeSafe(Seat& seat) {
+        if (seat.pad < 0 || seat.pad >= kMaxPads) seat.pad = kNoPad;
+        seat.team = seat.team ? 1 : 0;
+        for (int& color : seat.guest.colors) color = std::clamp(color, 0, CXboxColorMapping::kColorCount - 1);
     }
 
-    static void ReadExtra(std::istream& is) {
+    static void ReadExtra(std::istream& is, std::string (&sitting)[kGameSeats]) {
         uint32_t magic, version, players, games;
         uint8_t flag;
         if (!Read(is, magic) || magic != k_extraMagic || !Read(is, version) || !Read(is, flag)) return;
         MCC::Splitscreen::RestoreHotJoin(flag != 0);
         if (!Read(is, players) || players > (uint32_t)kGameSeats) return;
         for (uint32_t i = 0; i < players; ++i)
-            if (!ReadSpeciesAndHud(is, (int)i)) return;
+            if (!ReadSpeciesAndHud(is, s_state.seats[i].guest)) return;
 
         if (version < 2 || !Read(is, players) || players > (uint32_t)kMaxSeats || !Read(is, games) ||
             games > 64) return;
         for (int i = 0; i < (int)players; ++i) {
-            int32_t pad;
-            if (!Read(is, pad)) return;
-            s_state.controllerIndex[i] = pad;
+            auto& seat = s_state.seats[i];
+            auto& guest = seat.guest;
+            if (!Read(is, seat.pad)) return;
             if (i >= kGameSeats) {
-                int32_t profile, sensitivity, team;
-                PlayerColor colors;
-                if (!Read(is, profile) || !Read(is, sensitivity) || !Read(is, flag) || !Read(is, team) || !Read(is, colors)) return;
-                s_state.controllerProfile[i] = profile;
-                s_state.sensitivity[i] = sensitivity;
-                s_state.invert[i] = flag != 0;
-                s_state.teamIndex[i] = team;
-                s_state.playerColors[i] = colors;
-                MakeSafe(s_state, i);
+                if (!Read(is, guest.layout) || !Read(is, guest.look_speed) || !Read(is, flag) || !Read(is, seat.team) ||
+                    !Read(is, guest.colors)) return;
+                guest.inverted = flag != 0;
+                MakeSafe(seat);
                 for (uint32_t g = 0; g < games; ++g) {
                     std::vector<int> armor;
                     if (!ReadValues(is, armor)) return;
-                    if (g < (uint32_t)ArmorGameCount) s_armor[i][g] = std::move(armor);
+                    if (g < (uint32_t)ArmorGameCount) guest.armor[g] = std::move(armor);
                 }
-                if (!ReadString(is, s_playerNames[i]) || !ReadSpeciesAndHud(is, i)) return;
+                if (!ReadGuestName(is, i) || !ReadSpeciesAndHud(is, guest)) return;
             }
-            MakeSafe(s_state, i);
+            MakeSafe(seat);
         }
         if (version >= 3 && Read(is, flag)) MCC::Games::SetVoteAfter(flag != 0);
+        if (version < 4) return;
+        for (auto& file : sitting)
+            if (!ReadString(is, file)) return;
+        for (int i = 0; i < (int)players; ++i) {
+            if (!ReadString(is, s_state.seats[i].guest.tag)) return;
+            if (s_state.seats[i].guest.tag.size() > kLongestTag) s_state.seats[i].guest.tag.clear();
+        }
     }
 
     // `version` 0 is a file from before the menus were united.
     static bool ReadMenuState(std::istream& is, MenuState& ms, uint32_t version) {
         uint8_t useKM = 0;
-        uint8_t invert[kMaxSeats] = {};
-        bool ok = Read(is, ms.playerCount) && Read(is, useKM) && ReadFirst(is, ms.controllerIndex) &&
-                  ReadFirst(is, ms.controllerProfile) && ReadFirst(is, ms.sensitivity) && ReadFirst(is, invert) &&
-                  ReadFirst(is, ms.teamIndex) && ReadFirst(is, ms.playerColors);
-        uint8_t usePlayer0Profile = 0;
+        const auto each = [&](auto read) {
+            return std::all_of(ms.seats, ms.seats + kGameSeats, [&](Seat& seat) { return read(seat); });
+        };
+        uint8_t flag = 0;
+        bool ok = Read(is, ms.playerCount) && Read(is, useKM) &&
+                  each([&](Seat& seat) { return Read(is, seat.pad); }) &&
+                  each([&](Seat& seat) { return Read(is, seat.guest.layout); }) &&
+                  each([&](Seat& seat) { return Read(is, seat.guest.look_speed); }) &&
+                  each([&](Seat& seat) { return Read(is, flag) && (seat.guest.inverted = flag != 0, true); }) &&
+                  each([&](Seat& seat) { return Read(is, seat.team); }) &&
+                  each([&](Seat& seat) { return Read(is, seat.guest.colors); });
+        uint8_t guestsAsPlayer1 = 0;
         if (ok && version >= 3)
-            ok = Read(is, usePlayer0Profile);
-        ms.usePlayer0Profile = usePlayer0Profile != 0;
+            ok = Read(is, guestsAsPlayer1);
+        ms.guestsAsPlayer1 = guestsAsPlayer1 != 0;
         uint8_t useBlackBars = 0;
         if (ok && version >= 9)
             ok = Read(is, useBlackBars);
@@ -443,20 +455,17 @@ namespace AlphaRing::MenuSettings {
         ms.playerCount = std::clamp(ms.playerCount, 1, kGameSeats);
         ms.useKM = useKM != 0;
         for (int i = 0; i < kGameSeats; ++i) {
-            ms.invert[i] = invert[i] != 0;
-            if (ms.controllerIndex[i] >= k_fileNoPad) ms.controllerIndex[i] = kNoPad;
-            MakeSafe(ms, i);
+            if (ms.seats[i].pad >= k_fileNoPad) ms.seats[i].pad = kNoPad;
+            MakeSafe(ms.seats[i]);
         }
         return ok;
     }
 
     static void Load() {
         s_state = DefaultState();
-        s_profiles.clear();
+        s_layouts.clear();
         s_characters.clear();
-        for (auto& player : s_armor)
-            for (auto& armor : player) armor.clear();
-        for (auto& name : s_playerNames) name.clear();
+        std::string sitting[kGameSeats];
 
         std::ifstream ifs(FilePath(), std::ios::binary);
         if (!ifs && GetFileAttributesA(FilePath().c_str()) != INVALID_FILE_ATTRIBUTES) {
@@ -476,14 +485,14 @@ namespace AlphaRing::MenuSettings {
                 if (Read(ifs, count) && count <= k_maxEntries) {
                     uint32_t i = 0;
                     for (; i < count; ++i) {
-                        ControllerProfile profile{{}, g_menuConfig.controllerProfiles[0]};
+                        ButtonLayout profile{{}, g_menuConfig.controllerProfiles[0]};
                         if (!ReadString(ifs, profile.name) || !Read(ifs, buttons) || buttons > k_maxEntries) break;
                         bool ok = true;
                         for (uint32_t b = 0; b < buttons && ok; ++b) {
                             int8_t button;
                             ok = Read(ifs, button);
-                            if (ok && b < (uint32_t)k_profileActionCount && button >= CGamepadMapping::None && button <= CGamepadMapping::Y)
-                                ProfileButton(profile.buttons, (int)b) = (CGamepadMapping::eButton)button;
+                            if (ok && b < (uint32_t)k_layoutActionCount && button >= CGamepadMapping::None && button <= CGamepadMapping::Y)
+                                LayoutButton(profile.buttons, (int)b) = (CGamepadMapping::eButton)button;
                         }
                         if (!ok) break;
                         if (version >= 7) {
@@ -493,9 +502,9 @@ namespace AlphaRing::MenuSettings {
                         } else {
                             // older files: a profile still under a built-in name is that profile
                             for (int b = 0; b < MenuConfig::k_profileCount; ++b)
-                                if (profile.name == k_defaultProfileNames[b]) profile.builtin = b;
+                                if (profile.name == k_builtinLayoutNames[b]) profile.builtin = b;
                         }
-                        s_profiles.push_back(std::move(profile));
+                        s_layouts.push_back(std::move(profile));
                     }
                     profilesRead = i == count;
                 }
@@ -535,7 +544,7 @@ namespace AlphaRing::MenuSettings {
                         for (uint32_t g = 0; g < games && ok; ++g) {
                             std::vector<int> armor;
                             ok = ReadValues(ifs, armor);
-                            if (ok && g < (uint32_t)ArmorGameCount) s_armor[p][g] = std::move(armor);
+                            if (ok && g < (uint32_t)ArmorGameCount) s_state.seats[p].guest.armor[g] = std::move(armor);
                         }
                     armorRead = ok;
                 } else if (version >= 4 && charactersRead && Read(ifs, count) && count <= (uint32_t)kGameSeats) {
@@ -546,14 +555,14 @@ namespace AlphaRing::MenuSettings {
                         if (!ReadValues(ifs, armor)) break;
                         auto split = SplitByGame(armor);
                         for (int g = 0; g < ArmorGameCount; ++g)
-                            if (HasValues(split[g])) s_armor[p][g] = std::move(split[g]);
+                            if (HasValues(split[g])) s_state.seats[p].guest.armor[g] = std::move(split[g]);
                     }
                     armorRead = p == count;
                 }
                 if (version >= 6 && armorRead && Read(ifs, count) && count <= (uint32_t)kGameSeats) {
                     uint32_t p = 0;
-                    while (p < count && ReadString(ifs, s_playerNames[p])) ++p;
-                    if (p == count) ReadExtra(ifs);
+                    while (p < count && ReadGuestName(ifs, (int)p)) ++p;
+                    if (p == count) ReadExtra(ifs, sitting);
                 }
             }
         }
@@ -561,20 +570,18 @@ namespace AlphaRing::MenuSettings {
         // First run, or a file from before the menus were united: the six
         // built-in profiles (with any overrides from alpha_ring_menu.cfg)
         // become the starting custom profiles.
-        if (s_profiles.empty())
-            SeedProfiles();
-        for (int& profile : s_state.controllerProfile)
-            if (profile < 0 || profile >= (int)s_profiles.size()) profile = 0;
-    }
+        if (s_layouts.empty())
+            SeedLayouts();
+        for (auto& seat : s_state.seats)
+            if (seat.guest.layout < 0 || seat.guest.layout >= (int)s_layouts.size()) seat.guest.layout = 0;
 
-    static std::string ToUtf8(const wchar_t* text) {
-        std::string result;
-        int size = WideCharToMultiByte(CP_UTF8, 0, text, -1, nullptr, 0, nullptr, nullptr);
-        if (size > 1) {
-            result.resize(size - 1);
-            WideCharToMultiByte(CP_UTF8, 0, text, -1, result.data(), size, nullptr, nullptr);
-        }
-        return result;
+        LoadProfiles(); // may add layouts
+        for (int i = 0; i < s_state.playerCount && i < kGameSeats; ++i)
+            for (auto& profile : People())
+                if (!sitting[i].empty() && profile->file == sitting[i] && SeatOfProfile(*profile) < 0) {
+                    s_state.seats[i].profile = profile.get();
+                    s_state.seats[i].team_due = true;
+                }
     }
 
     // Into a buffer of `size` characters; a name too long keeps what fit.
@@ -583,20 +590,12 @@ namespace AlphaRing::MenuSettings {
             out[size - 1] = L'\0';
     }
 
-    static void ApplyPlayerNames() {
-        for (int i = 0; i < kMaxSeats; ++i) {
-            auto profile = CGameManager::get_profile(i);
-            if (!profile || s_playerNames[i].empty()) continue;
-            FromUtf8(s_playerNames[i], profile->name, (int)std::size(profile->name));
-        }
-    }
-
     static void EnsureLoaded() {
         std::lock_guard lock(s_mutex);
         if (s_loaded) return;
         s_loaded = true;
         Load();
-        ApplyPlayerNames();
+        PublishSeats();
     }
 
     void Initialize() {
@@ -611,8 +610,8 @@ namespace AlphaRing::MenuSettings {
         // and wait for game_setup.
         ApplySplitscreen(true);
         for (int i = 0; i < kMaxSeats; ++i) {
-            ApplyPlayerControls(i);
-            ApplyPlayerMapping(i);
+            ApplyController(i);
+            ApplyPlayer(i);
         }
     }
 
@@ -623,9 +622,9 @@ namespace AlphaRing::MenuSettings {
         return s_state;
     }
 
-    std::vector<ControllerProfile>& Profiles() {
+    std::vector<ButtonLayout>& Layouts() {
         EnsureLoaded();
-        return s_profiles;
+        return s_layouts;
     }
 
     std::vector<Character>& Characters() {
@@ -636,6 +635,7 @@ namespace AlphaRing::MenuSettings {
     bool Save() {
         std::lock_guard lock(s_mutex);
         EnsureLoaded();
+        SaveProfiles();
         if (s_unreadable)
             return false;
 
@@ -653,12 +653,12 @@ namespace AlphaRing::MenuSettings {
             Write(ofs, k_version);
             WriteMenuState(ofs, s_state);
 
-            Write(ofs, (uint32_t)s_profiles.size());
-            for (auto& profile : s_profiles) {
+            Write(ofs, (uint32_t)s_layouts.size());
+            for (auto& profile : s_layouts) {
                 WriteString(ofs, profile.name);
-                Write(ofs, (uint32_t)k_profileActionCount);
-                for (int b = 0; b < k_profileActionCount; ++b)
-                    Write(ofs, (int8_t)ProfileButton(profile.buttons, b));
+                Write(ofs, (uint32_t)k_layoutActionCount);
+                for (int b = 0; b < k_layoutActionCount; ++b)
+                    Write(ofs, (int8_t)LayoutButton(profile.buttons, b));
                 Write(ofs, (int8_t)profile.builtin);
             }
 
@@ -675,11 +675,11 @@ namespace AlphaRing::MenuSettings {
             Write(ofs, (uint32_t)kGameSeats);
             Write(ofs, (uint32_t)ArmorGameCount);
             for (int i = 0; i < kGameSeats; ++i)
-                for (auto& armor : s_armor[i]) WriteArmor(ofs, armor);
+                for (auto& armor : s_state.seats[i].guest.armor) WriteArmor(ofs, armor);
 
             Write(ofs, (uint32_t)kGameSeats);
             for (int i = 0; i < kGameSeats; ++i)
-                WriteString(ofs, s_playerNames[i]);
+                WriteString(ofs, GuestName(i));
 
             WriteExtra(ofs);
 
@@ -694,9 +694,9 @@ namespace AlphaRing::MenuSettings {
 
     // ---------------------------------------------------------------- apply
 
-    void ApplyControllerProfile(int profileIndex, CGamepadMapping& mapping) {
+    void ApplyLayout(int profileIndex, CGamepadMapping& mapping) {
         std::lock_guard lock(s_mutex);
-        auto& profiles = Profiles();
+        auto& profiles = Layouts();
         if (profileIndex < 0 || profileIndex >= (int)profiles.size())
             profileIndex = 0;
 
@@ -706,31 +706,66 @@ namespace AlphaRing::MenuSettings {
             action = CGamepadMapping::None;
 
         const ControllerProfileMapping& p = profiles[profileIndex].buttons;
-        for (auto& binding : k_profileBindings)
+        for (auto& binding : k_layoutBindings)
             mapping.actions[binding.action] = p.*binding.field;
     }
 
-    bool IsProfileAction(int action) {
-        return std::any_of(std::begin(k_profileBindings), std::end(k_profileBindings),
+    bool IsLayoutAction(int action) {
+        return std::any_of(std::begin(k_layoutBindings), std::end(k_layoutBindings),
                            [action](const auto& binding) { return binding.action == action; });
     }
 
-    void ApplyPlayerControls(int player) {
+    void ApplyController(int player) {
+        std::lock_guard lock(s_mutex);
+        if (auto profile = CGameManager::get_profile(player)) profile->controller_index = State().seats[player].pad;
+    }
+
+    void ApplyPlayer(int player) {
         std::lock_guard lock(s_mutex);
         auto profile = CGameManager::get_profile(player);
         if (!profile) return;
-        auto& ms = State();
-        profile->controller_index = ms.controllerIndex[player];
-        profile->profile.LookControlsInverted = ms.invert[player];
-        profile->profile.MouseLookControlsInverted = ms.invert[player];
-        profile->profile.VerticalLookSensitivity = static_cast<unsigned char>(ms.sensitivity[player]);
-        profile->profile.HorizontalLookSensitivity = static_cast<unsigned char>(ms.sensitivity[player]);
+        auto& person = State().seats[player].person();
+        Dress(player, profile->profile);
+        ApplyLayout(person.layout, profile->mapping);
+        FromUtf8(person.name.empty() ? DefaultName(player) : person.name, profile->name, (int)std::size(profile->name));
+        MCC::Hud::SetSettings(player, person.hud);
     }
 
-    void ApplyPlayerMapping(int player) {
+    void ApplyPlayers() {
+        for (int i = 0; i < kMaxSeats; ++i) ApplyPlayer(i);
+    }
+
+    void SeatChanged(int player) {
         std::lock_guard lock(s_mutex);
-        if (auto profile = CGameManager::get_profile(player))
-            ApplyControllerProfile(State().controllerProfile[player], profile->mapping);
+        PublishSeats();
+        CGameManager::apply_profile(player); // nothing left of who sat there before
+        ApplyPlayer(player);
+    }
+
+    static void PublishSeats() {
+        unsigned seats = 0;
+        for (int i = 0; i < kMaxSeats; ++i)
+            if (s_state.seats[i].profile) seats |= 1u << i;
+        s_with_profile = seats;
+    }
+
+    bool HasProfile(int player) { return player >= 0 && player < kMaxSeats && (s_with_profile & (1u << player)); }
+
+    bool SharesPlayerOne(int player) {
+        auto setting = AlphaRing::Global::MCC::Splitscreen();
+        return player > 0 && setting && setting->b_use_player0_profile && !HasProfile(player);
+    }
+
+    void ShareGuests(bool on) {
+        State().guestsAsPlayer1 = on;
+        AlphaRing::Global::MCC::Splitscreen()->b_use_player0_profile = on;
+    }
+
+    void SetHud(int player, const MCC::Hud::PlayerHud& hud) {
+        std::lock_guard lock(s_mutex);
+        if (player < 0 || player >= kMaxSeats) return;
+        State().seats[player].person().hud = hud;
+        MCC::Hud::SetSettings(player, hud);
     }
 
     void ApplyPlayerTeam(int player) {
@@ -743,24 +778,32 @@ namespace AlphaRing::MenuSettings {
         auto engine = GameEngine();
         auto xuid = CGameManager::get_xuid(player);
         MATCH_LOG("change_team player={} xuid={:#x} team={}{}", player, (unsigned long long)xuid,
-                  State().teamIndex[player], (xuid && engine) ? "" : " (skipped: no xuid/engine)");
+                  State().seats[player].team, (xuid && engine) ? "" : " (skipped: no xuid/engine)");
         if (xuid && engine)
-            engine->change_team(xuid, State().teamIndex[player]);
+            engine->change_team(xuid, State().seats[player].team);
     }
 
-    void ApplyPlayerColors(int player) {
+    void Dress(int player, CUserProfile& profile) {
         std::lock_guard lock(s_mutex);
-        auto profile = CGameManager::get_profile(player);
-        if (!profile) return;
+        if (player < 0 || player >= kMaxSeats) return;
+        auto& person = State().seats[player].person();
+        profile.LookControlsInverted = profile.MouseLookControlsInverted = person.inverted;
+        profile.VerticalLookSensitivity = profile.HorizontalLookSensitivity = (unsigned char)person.look_speed;
+
         auto* gg = GameGlobal();
         int game = gg ? static_cast<int>(gg->current_game) : static_cast<int>(CGameGlobal::Halo3);
-        const auto& colors = State().playerColors[player].colors;
-        profile->profile.PlayerModelPrimaryColorIndex   = CXboxColorMapping::GetColorIndex(colors[0], game);
-        profile->profile.PlayerModelSecondaryColorIndex = CXboxColorMapping::GetColorIndex(colors[1], game);
-        profile->profile.PlayerModelTertiaryColorIndex  = CXboxColorMapping::GetColorIndex(colors[2], game);
-        profile->profile.PlayerModelPrimaryColor        = CXboxColorMapping::GetColorItemIndex(colors[0], game);
-        profile->profile.PlayerModelSecondaryColor      = CXboxColorMapping::GetColorItemIndex(colors[1], game);
-        profile->profile.PlayerModelTertiaryColor       = CXboxColorMapping::GetColorItemIndex(colors[2], game);
+        profile.PlayerModelPrimaryColorIndex   = CXboxColorMapping::GetColorIndex(person.colors[0], game);
+        profile.PlayerModelSecondaryColorIndex = CXboxColorMapping::GetColorIndex(person.colors[1], game);
+        profile.PlayerModelTertiaryColorIndex  = CXboxColorMapping::GetColorIndex(person.colors[2], game);
+        profile.PlayerModelPrimaryColor        = CXboxColorMapping::GetColorItemIndex(person.colors[0], game);
+        profile.PlayerModelSecondaryColor      = CXboxColorMapping::GetColorItemIndex(person.colors[1], game);
+        profile.PlayerModelTertiaryColor       = CXboxColorMapping::GetColorItemIndex(person.colors[2], game);
+
+        if (person.species >= 0) profile.UseEliteModel = person.species != 0;
+        if (!person.tag.empty())
+            for (int i = 0; i < k_serviceTagLength; ++i)
+                profile.ServiceTag[i] = i < (int)person.tag.size() ? (wchar_t)person.tag[i] : L'\0';
+        ApplyArmor(player, profile); // a tag picked for one game's armor goes before theirs
     }
 
     void ApplySplitscreen(bool atGameStart) {
@@ -779,9 +822,11 @@ namespace AlphaRing::MenuSettings {
             p_setting->b_override = ms.playerCount > 1 || (MCC::Splitscreen::HotJoinChosen() && controller);
         else if (ms.playerCount > 1)
             p_setting->b_override = true;
+        for (int i = ms.playerCount; i < kMaxSeats; ++i) ms.seats[i].profile = nullptr; // the count was turned down
+        PublishSeats();
         p_setting->player_count = (std::min)(ms.playerCount, kGameSeats);
         p_setting->b_player0_use_km = ms.useKM;
-        p_setting->b_use_player0_profile = ms.usePlayer0Profile;
+        p_setting->b_use_player0_profile = ms.guestsAsPlayer1;
         MCC::Splitscreen::ApplyBlackBars();
         MATCH_LOG("ApplySplitscreen(atGameStart={}): override={} player_count={} p1_km={} use_p1_profile={} "
                   "no_black_bars={}", atGameStart, p_setting->b_override, p_setting->player_count,
@@ -793,114 +838,76 @@ namespace AlphaRing::MenuSettings {
         return gg && (gg->current_game == CGameGlobal::Halo4 || gg->current_game == CGameGlobal::GroundHog);
     }
 
-    void ApplyAll(bool atGameStart, const int* previousTeams) {
+    void ApplyAll(bool atGameStart) {
         std::lock_guard lock(s_mutex);
-        for (int i = 0; i < kMaxSeats; ++i) {
-            ApplyPlayerControls(i);
-            ApplyPlayerMapping(i);
-        }
+        for (int i = 0; i < kMaxSeats; ++i) ApplyController(i);
         ApplySplitscreen(atGameStart);
-        bool picked_only = TeamChangeLeavesMatch();
+        ApplyPlayers();
+        bool late = TeamChangeLeavesMatch();
         for (int i = 0; i < kMaxSeats; ++i) {
-            if (!picked_only || (previousTeams && previousTeams[i] != State().teamIndex[i]))
-                ApplyPlayerTeam(i);
-            else
-                MATCH_LOG("change_team player={} held back: Halo 4/H2A take it once the match is running", i);
-            ApplyPlayerColors(i);
-            if (auto profile = CGameManager::get_profile(i))
-                ApplyArmor(i, profile->profile);
+            if (!late) ApplyPlayerTeam(i);
+            else MATCH_LOG("change_team player={} held back: Halo 4/H2A take it once the match is running", i);
         }
     }
 
-    void RotatePlayers(int first, int count, bool teams) {
+    void TakeUsualTeams() {
         std::lock_guard lock(s_mutex);
-        auto& ms = State();
-        if (first < 0 || count > kMaxSeats || first >= count) return;
-        const auto rotate = [&](auto& values) {
-            std::rotate(std::begin(values) + first, std::begin(values) + first + 1, std::begin(values) + count);
-        };
-        rotate(ms.controllerProfile);
-        rotate(ms.sensitivity);
-        rotate(ms.invert);
-        rotate(ms.playerColors);
-        rotate(s_armor);
-        if (teams) rotate(ms.teamIndex);
-        for (int i = first; i < count; ++i) {
-            ApplyPlayerControls(i);
-            ApplyPlayerMapping(i);
-            ApplyPlayerColors(i);
-            if (auto profile = CGameManager::get_profile(i))
-                ApplyArmor(i, profile->profile);
+        for (auto& seat : State().seats) {
+            if (seat.team_due && seat.profile && seat.profile->person.usual_team >= 0) seat.team = seat.profile->person.usual_team;
+            seat.team_due = false;
         }
     }
 
-    // ---------------------------------------------------------------- profiles
+    // ---------------------------------------------------------------- button layouts
 
-    const char* ProfileActionName(int action) {
-        return (action >= 0 && action < k_profileActionCount) ? k_profileActions[action].name : "";
+    const char* LayoutActionName(int action) {
+        return (action >= 0 && action < k_layoutActionCount) ? k_layoutActions[action].name : "";
     }
 
-    CGamepadMapping::eButton& ProfileButton(ControllerProfileMapping& buttons, int action) {
-        return buttons.*(k_profileActions[std::clamp(action, 0, k_profileActionCount - 1)].field);
+    CGamepadMapping::eButton& LayoutButton(ControllerProfileMapping& buttons, int action) {
+        return buttons.*(k_layoutActions[std::clamp(action, 0, k_layoutActionCount - 1)].field);
     }
 
-    int AddProfile(const std::string& name, const ControllerProfileMapping& buttons) {
+    int AddLayout(const std::string& name, const ControllerProfileMapping& buttons) {
         std::lock_guard lock(s_mutex);
-        auto& profiles = Profiles();
+        auto& profiles = Layouts();
         profiles.push_back({name, buttons});
         return (int)profiles.size() - 1;
     }
 
-    void DeleteProfile(int index) {
+    void DeleteLayout(int index) {
         std::lock_guard lock(s_mutex);
-        auto& profiles = Profiles();
+        auto& profiles = Layouts();
         if (index < 0 || index >= (int)profiles.size() || profiles.size() <= 1)
             return;
         profiles.erase(profiles.begin() + index);
-        for (int i = 0; i < kMaxSeats; ++i) {
-            int& selected = State().controllerProfile[i];
-            if (selected == index) {
-                selected = 0;
-                ApplyPlayerMapping(i);
-            } else if (selected > index) {
-                --selected;
-            }
-        }
+        const auto move = [index](Person& person) {
+            if (person.layout == index) person.layout = 0;
+            else if (person.layout > index) --person.layout;
+        };
+        for (auto& seat : State().seats) move(seat.guest);
+        for (auto& profile : People()) move(profile->person);
+        ApplyPlayers();
     }
 
-    void ResetProfile(int index) {
+    void ResetLayout(int index) {
         std::lock_guard lock(s_mutex);
-        auto& profiles = Profiles();
+        auto& profiles = Layouts();
         if (index < 0 || index >= (int)profiles.size()) return;
         int builtin = profiles[index].builtin;
         profiles[index].buttons = g_menuConfig.controllerProfiles[builtin >= 0 ? builtin : 0];
-        ReapplyProfile(index);
+        ReapplyLayout(index);
     }
 
-    void ReapplyProfile(int index) {
+    void ReapplyLayout(int index) {
         std::lock_guard lock(s_mutex);
         for (int i = 0; i < kMaxSeats; ++i)
-            if (State().controllerProfile[i] == index)
-                ApplyPlayerMapping(i);
+            if (State().seats[i].person().layout == index) ApplyPlayer(i);
     }
 
     // ---------------------------------------------------------------- characters
 
-    void SaveAll() {
-        std::lock_guard lock(s_mutex);
-        EnsureLoaded();
-        for (int i = 0; i < kMaxSeats; ++i) {
-            auto profile = CGameManager::get_profile(i);
-            if (!profile) continue;
-            std::string name = ToUtf8(profile->name);
-            if (name.size() > k_maxString) name.resize(k_maxString);
-            s_playerNames[i] = std::move(name);
-        }
-        Save();
-    }
-
-    std::string CharacterName(const wchar_t* playerName) {
-        std::string name = ToUtf8(playerName);
+    std::string CharacterName(std::string name) {
         if (name.size() > k_maxString - 16) name.resize(k_maxString - 16);
         return name + "'s Character";
     }
@@ -928,7 +935,7 @@ namespace AlphaRing::MenuSettings {
     std::vector<int>& Armor(int player, int game) {
         std::lock_guard lock(s_mutex);
         EnsureLoaded();
-        auto& armor = s_armor[std::clamp(player, 0, kMaxSeats - 1)][std::clamp(game, 0, ArmorGameCount - 1)];
+        auto& armor = State().seats[std::clamp(player, 0, kMaxSeats - 1)].person().armor[std::clamp(game, 0, ArmorGameCount - 1)];
         if ((int)armor.size() < k_armorValueCount) {
             auto full = EmptyArmor();
             std::copy(armor.begin(), armor.end(), full.begin());
@@ -945,10 +952,14 @@ namespace AlphaRing::MenuSettings {
 
     int ArmorServiceTagIndex() { return k_serviceTagValue; }
 
+    const char* ArmorValueName(int index) {
+        return index > 0 && index < k_characterFieldCount ? k_characterFields[index - 1].name : nullptr;
+    }
+
     bool HasArmor(int player, int game) {
         std::lock_guard lock(s_mutex);
         EnsureLoaded();
-        return player >= 0 && player < kMaxSeats && game >= 0 && game < ArmorGameCount && HasValues(s_armor[player][game]);
+        return player >= 0 && player < kMaxSeats && game >= 0 && game < ArmorGameCount && HasValues(s_state.seats[player].person().armor[game]);
     }
 
     bool HasArmor(int player) {
@@ -959,7 +970,7 @@ namespace AlphaRing::MenuSettings {
         std::lock_guard lock(s_mutex);
         EnsureLoaded();
         if (player >= 0 && player < kMaxSeats && game >= 0 && game < ArmorGameCount)
-            s_armor[player][game].clear();
+            s_state.seats[player].person().armor[game].clear();
     }
 
     void ApplyArmor(int player, CUserProfile& profile) {
@@ -968,7 +979,7 @@ namespace AlphaRing::MenuSettings {
         int game = CurrentArmorGame();
         if (player < 0 || player >= kMaxSeats || game < 0)
             return;
-        const auto& values = s_armor[player][game];
+        const auto& values = s_state.seats[player].person().armor[game];
         for (int v = 1; v < (int)values.size() && v < k_serviceTagValue; ++v) {
             if (values[v] < 0) continue;
             // never an item from another game, whatever the file holds
@@ -980,9 +991,9 @@ namespace AlphaRing::MenuSettings {
                 profile.ServiceTag[i] = (wchar_t)values[k_serviceTagValue + i];
     }
 
-    int SaveCharacter(const std::string& name, int game, const std::vector<int>& armor, const wchar_t* playerName) {
+    int SaveCharacter(const std::string& name, int game, const std::vector<int>& armor, const std::string& playerName) {
         std::lock_guard lock(s_mutex);
-        Character character{name, armor, ToUtf8(playerName), game};
+        Character character{name, armor, playerName, game};
 
         auto& characters = Characters();
         for (int i = 0; i < (int)characters.size(); ++i) {
@@ -995,7 +1006,7 @@ namespace AlphaRing::MenuSettings {
         return (int)characters.size() - 1;
     }
 
-    void LoadCharacter(int index, int player, wchar_t* playerName, int playerNameSize) {
+    void LoadCharacter(int index, int player) {
         std::lock_guard lock(s_mutex);
         auto& characters = Characters();
         if (index < 0 || index >= (int)characters.size() || player < 0 || player >= kMaxSeats)
@@ -1004,8 +1015,8 @@ namespace AlphaRing::MenuSettings {
         auto& armor = Armor(player, character.game);
         armor = EmptyArmor();
         std::copy_n(character.values.begin(), (std::min)(character.values.size(), armor.size()), armor.begin());
-        if (!character.playerName.empty() && playerNameSize > 0)
-            FromUtf8(character.playerName, playerName, playerNameSize);
+        auto& seat = State().seats[player];
+        if (!character.playerName.empty() && !seat.profile) seat.guest.name = character.playerName; // a profile has its own
     }
 
     void DeleteCharacter(int index) {

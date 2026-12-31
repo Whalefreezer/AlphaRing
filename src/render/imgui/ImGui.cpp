@@ -117,7 +117,7 @@ namespace AlphaRing::Render::ImGui {
         static bool s_advancedWasShown = false;
         bool advancedShown = AlphaRing::Global::Global()->show_imgui;
         if (s_advancedWasShown && !advancedShown)
-            AlphaRing::MenuSettings::SaveAll();
+            AlphaRing::MenuSettings::Save();
         s_advancedWasShown = advancedShown;
         bool overlay = AlphaRing::Global::Global()->show_imgui;
         // the guide (mcc/guide) and the players' spawn menus (mcc/spawn) are also drawn without it

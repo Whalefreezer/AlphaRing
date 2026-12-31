@@ -40,6 +40,7 @@
         static int get_pad(int index); // the controller of a player (mcc/splitscreen/Seats.h), kNoPad: none
         static CInputDevice* get_controller(int index);
         static void apply_profiles();
+        static void apply_profile(int index); // MCC's own for player 1, with this player laid over it
         // While one lives, a game asking on this thread for any player's profile and buttons gets these.
         struct Impersonate {
             Impersonate(const CUserProfile& profile, const CGamepadMapping& mapping);

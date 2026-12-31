@@ -7,6 +7,7 @@
 #include "mcc/CGameManager.h"
 #include "mcc/games/Games.h"
 #include "mcc/mcc.h"
+#include "mcc/settings/MenuSettings.h"
 #include "mcc/splitscreen/Splitscreen.h"
 
 #include <algorithm>
@@ -25,6 +26,20 @@ namespace MCC::Guide::GamesPage {
     static std::string s_chosen;       // the list's row, by file: the list can change under it
     static ULONGLONG s_sure_at = 0;    // A pressed once while a game runs
     static bool s_ours = false;        // the game running is one of these
+
+    // Who played, as the match ended: they can swap or leave while the results show.
+    struct Who { std::string name, tag; ImU32 color = 0; };
+    static Who s_who[kMaxSeats];
+
+    static void RememberPlayers() {
+        static bool s_had = false;
+        bool have = !Games::LastResults().scores.empty();
+        if (have && !s_had)
+            for (int seat = 0; seat < kMaxSeats; ++seat)
+                s_who[seat] = {AlphaRing::MenuSettings::SeatName(seat),
+                               AlphaRing::MenuSettings::HasProfile(seat) ? AlphaRing::MenuSettings::SeatTag(seat) : "", SeatColor(seat)};
+        s_had = have;
+    }
 
     static void Show(View view, ULONGLONG now) {
         s_view = view;
@@ -137,6 +152,7 @@ namespace MCC::Guide::GamesPage {
     }
 
     Wants Update(ULONGLONG now, bool shown) {
+        RememberPlayers();
         auto stage = Games::Now();
         static Stage s_before = Stage::Idle;
         auto before = s_before;
@@ -390,15 +406,6 @@ namespace MCC::Guide::GamesPage {
         }
     }
 
-    static void Dot(ImDrawList* dl, float x, float y, float d, int seat, bool filled) {
-        dl->AddCircleFilled({x, y}, d * 0.5f, filled ? SeatColor(seat) : IM_COL32(255, 255, 255, 235));
-        dl->AddCircle({x, y}, d * 0.5f, filled ? IM_COL32(20, 24, 22, 255) : SeatColor(seat), 0, d * 0.1f);
-        std::string number = std::to_string(seat + 1);
-        float size = d * 0.62f;
-        if (filled) Draw::Text(dl, x + 1, y - size * 0.6f + 1, size, IM_COL32(0, 0, 0, 200), number, Draw::Center);
-        Draw::Text(dl, x, y - size * 0.6f, size, filled ? IM_COL32_WHITE : Draw::kInk, number, Draw::Center);
-    }
-
     static void DrawVote(ImDrawList* dl, const Box& page, float u) {
         int count = (int)s_choices.size();
         float gap = 22 * u, w = (page.w - gap * (count - 1)) / count;
@@ -430,12 +437,14 @@ namespace MCC::Guide::GamesPage {
             std::vector<int> here;
             for (int seat = 0; seat < kMaxSeats; ++seat)
                 if (Votes(seat) && s_ballots[seat].at == i) here.push_back(seat);
-            int cols = 5;
-            float d = std::min(56 * u, in / cols - 6 * u), step = d + 6 * u;
-            for (int k = 0; k < (int)here.size(); ++k) {
-                int row = k / cols, in_row = std::min(cols, (int)here.size() - row * cols);
-                float cx = box.x + w * 0.5f + (k % cols - (in_row - 1) * 0.5f) * step;
-                Dot(dl, cx, box.b() - 130 * u + row * step, d, here[k], s_ballots[here[k]].cast);
+            float d = 48 * u, gap_x = 8 * u, line = box.b() - 136 * u;
+            for (size_t first = 0; first < here.size(); line += d + 7 * u) {
+                size_t end = first;
+                float width = -gap_x;
+                while (end < here.size() && (end == first || width + gap_x + BadgeWidth(d, here[end]) <= w - 24 * u))
+                    width += gap_x + BadgeWidth(d, here[end++]);
+                for (float x = box.x + (w - width) * 0.5f; first < end; ++first)
+                    x += Badge(dl, x, line, d, here[first], s_ballots[here[first]].cast) + gap_x;
             }
         }
     }
@@ -496,9 +505,9 @@ namespace MCC::Guide::GamesPage {
             if (results.teams && (s.team == 0 || s.team == 1))
                 Draw::Rect(dl, {box.x, box.y, 12 * u, box.h}, TeamFill(s.team), 5 * u);
             Draw::Text(dl, box.x + 60 * u, ty, text, Draw::kInk, std::to_string(s.place + 1), Draw::Center);
-            if (s.seat >= 0) Draw::Helmet(dl, box.x + 128 * u, mid, box.h * 0.78f, SeatColor(s.seat));
-            Draw::Text(dl, box.x + 180 * u, ty, text, Draw::kInk,
-                       s.seat >= 0 ? "Player " + std::to_string(s.seat + 1) : "Someone else");
+            if (s.seat >= 0) Draw::Helmet(dl, box.x + 128 * u, mid, box.h * 0.78f, s_who[s.seat].color);
+            float named = Draw::Text(dl, box.x + 180 * u, ty, text, Draw::kInk, s.seat >= 0 ? s_who[s.seat].name : "Someone else");
+            if (s.seat >= 0) Draw::Text(dl, box.x + 200 * u + named, mid - text * 0.42f, text * 0.7f, Draw::kSoft, s_who[s.seat].tag);
             int values[] = {s.score, s.kills, s.assists, s.deaths};
             for (int c = 0; c < 4; ++c)
                 Draw::Text(dl, page.x + page.w * kColumns[c].at, ty, text, Draw::kInk, std::to_string(values[c]), Draw::Right);

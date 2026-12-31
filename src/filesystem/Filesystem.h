@@ -1,5 +1,6 @@
 #pragma once
 
+#include <filesystem>
 #include <string>
 
 #define MAX_PATH 260
@@ -12,6 +13,9 @@ namespace AlphaRing::Filesystem {
     // a relative path because the game changes the process's working directory
     // after startup, so "./" resolves to different places over a session.
     std::string ModuleFile(const char* name);
+
+    // Our folder in MCC's own, where people find it: <MCC>/alpha_ring.
+    const std::filesystem::path& SharedFolder();
 
     void GetDir(const char* path_in, wchar_t path_out[MAX_PATH]);
     void GetDir(const wchar_t* path_in, wchar_t path_out[MAX_PATH]);

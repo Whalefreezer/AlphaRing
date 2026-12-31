@@ -101,7 +101,11 @@ static bool get_xbox_user_id_inner(CGameManager *self, __int64 *pId, wchar_t *pN
 
     if (!p_setting->b_override || !index) {
         *path = "original";
-        return CGameManager::ppOriginal.get_xbox_user_id(self, pId, pName, size, index);
+        bool result = CGameManager::ppOriginal.get_xbox_user_id(self, pId, pName, size, index);
+        // player 1 stays the account that's signed in, but goes by their profile's name if they chose one
+        if (result && pName && !index && AlphaRing::MenuSettings::HasProfile(0))
+            String::wstrcpy(pName, p_profile->name, size >> 1);
+        return result;
     }
 
     // MCC counts the local players it asks for here (all four slots in a Halo CE or Halo 2 hot-join mission)
@@ -241,15 +245,19 @@ bool CGameManager::get_key_state(CGameManager *self, DWORD index, input_data_t *
     return result;
 }
 
-// Player 1's own profile from the game, with the armor picked for player 1 in
-// the advanced menu laid over a copy of it. The game's profile itself is left
-// alone, so the pick is never written back into the player's MCC profile.
-static CUserProfile* player0_game_profile(CGameManager* self, CUserProfile* base) {
-    if (!base || !AlphaRing::MenuSettings::HasArmor(0))
+// Player 1's own profile from MCC, with who plays there laid over a copy of it: a profile's whole person, or a guest's
+// armor picked in the advanced menu. MCC's profile itself is left alone, so none of it is ever written back into it.
+static CUserProfile* player0_game_profile(CUserProfile* base) {
+    namespace Settings = AlphaRing::MenuSettings;
+    bool whole = Settings::HasProfile(0);
+    if (!base || (!whole && !Settings::HasArmor(0)))
         return base;
-    static CUserProfile s_player0;
-    memcpy(&s_player0, base, sizeof(CUserProfile));
-    AlphaRing::MenuSettings::ApplyArmor(0, s_player0);
+    std::lock_guard lock(Settings::Mutex());
+    static CUserProfile s_made, s_player0;
+    memcpy(&s_made, base, sizeof(CUserProfile));
+    if (whole) Settings::Dress(0, s_made);
+    else Settings::ApplyArmor(0, s_made);
+    memcpy(&s_player0, &s_made, sizeof(CUserProfile));
     return &s_player0;
 }
 
@@ -272,52 +280,22 @@ CUserProfile* CGameManager::get_player_profile(CGameManager *self, __int64 xid) 
         MATCH_LOG("get_player_profile xid={:#x} -> index {} override={} (caller {})", (unsigned long long)xid, index,
                   p_setting->b_override, Describe(_ReturnAddress()));
 
+    const auto player_one = [&] { return ppOriginal.get_player_profile(self, get_xuid(0)); };
     if (!p_setting->b_override)
         return index ? ppOriginal.get_player_profile(self, xid)
-                     : player0_game_profile(self, ppOriginal.get_player_profile(self, xid));
+                     : player0_game_profile(ppOriginal.get_player_profile(self, xid));
 
-    if (!p_setting->b_override_profile && ((!index) || (index && p_setting->b_use_player0_profile)))
-        return player0_game_profile(self, ppOriginal.get_player_profile(self, get_xuid(0)));
+    if (AlphaRing::MenuSettings::SharesPlayerOne(index)) index = 0;
+    if (!index && !p_setting->b_override_profile)
+        return player0_game_profile(player_one());
 
-    if (p_setting->b_use_player0_profile)
-        return &get_profile(0)->profile;
+    auto* dest = get_profile(index);
 
-    auto* dest = get_profile(get_index(xid));
-
-    // Reach initializes armor into the player-0 profile after game_setup fires, so the
-    // snapshot taken by apply_profiles() is stale. Sync armor from the live player-0
-    // profile on every call while preserving the per-player custom colors and look
-    // settings we applied, and a species chosen in the Players window.
+    // Reach initializes armor into the player-0 profile after game_setup fires, so the snapshot taken by
+    // apply_profiles() is stale: made again from the live player-0 profile on every call.
     auto* gg = GameGlobal();
-    if (gg && gg->current_game == CGameGlobal::HaloReach) {
-        auto* base = ppOriginal.get_player_profile(self, get_xuid(0));
-        if (base) {
-            int pc  = dest->profile.PlayerModelPrimaryColorIndex;
-            int sc  = dest->profile.PlayerModelSecondaryColorIndex;
-            int tc  = dest->profile.PlayerModelTertiaryColorIndex;
-            int pci = dest->profile.PlayerModelPrimaryColor;
-            int sci = dest->profile.PlayerModelSecondaryColor;
-            int tci = dest->profile.PlayerModelTertiaryColor;
-            bool lookInverted      = dest->profile.LookControlsInverted;
-            bool mouseLookInverted = dest->profile.MouseLookControlsInverted;
-            unsigned char vertSens  = dest->profile.VerticalLookSensitivity;
-            unsigned char horizSens = dest->profile.HorizontalLookSensitivity;
-            memcpy(&dest->profile, base, sizeof(CUserProfile));
-            dest->profile.PlayerModelPrimaryColorIndex   = pc;
-            dest->profile.PlayerModelSecondaryColorIndex = sc;
-            dest->profile.PlayerModelTertiaryColorIndex  = tc;
-            dest->profile.PlayerModelPrimaryColor        = pci;
-            dest->profile.PlayerModelSecondaryColor      = sci;
-            dest->profile.PlayerModelTertiaryColor       = tci;
-            dest->profile.LookControlsInverted           = lookInverted;
-            dest->profile.MouseLookControlsInverted      = mouseLookInverted;
-            dest->profile.VerticalLookSensitivity        = vertSens;
-            dest->profile.HorizontalLookSensitivity      = horizSens;
-            // and the armor picked for this player in the advanced menu
-            AlphaRing::MenuSettings::ApplyArmor(get_index(xid), dest->profile);
-            MCC::Splitscreen::ApplySpecies(index, dest->profile);
-        }
-    }
+    if (gg && gg->current_game == CGameGlobal::HaloReach)
+        apply_profile(index);
 
     return &dest->profile;
 }
@@ -340,7 +318,7 @@ CGamepadMapping* CGameManager::retrive_gamepad_mapping(CGameManager *self, __int
     if (!p_setting->b_override)
         return ppOriginal.retrive_gamepad_mapping(self, xid);
 
-    if (p_setting->b_use_player0_profile)
+    if (AlphaRing::MenuSettings::SharesPlayerOne(index))
         return &get_profile(0)->mapping;
 
     return &get_profile(index)->mapping;

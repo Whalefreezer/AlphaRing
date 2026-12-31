@@ -57,7 +57,7 @@ namespace MCC::Games {
     }
 
     static fs::path Root() { // MCC's folder, from MCC/Binaries/Win64
-        static const fs::path root = fs::weakly_canonical(fs::u8path(AlphaRing::Filesystem::ModuleFile("")) / ".." / ".." / "..");
+        static const fs::path root = AlphaRing::Filesystem::SharedFolder().parent_path();
         return root;
     }
 

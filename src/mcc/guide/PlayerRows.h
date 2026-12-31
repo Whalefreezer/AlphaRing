@@ -7,7 +7,7 @@
 
 // A player's own settings as rows, for the personal blade and for their seat on the Players screen.
 namespace MCC::Guide {
-    enum Tab { TabSettings, TabArmor, TabHud, kTabs };
+    enum Tab { TabProfile, TabSettings, TabArmor, TabHud, kTabs };
     const char* TabName(int tab);
     bool TabShown(int tab);
 
@@ -15,6 +15,7 @@ namespace MCC::Guide {
         OwnSettings, Team, LookSpeed, Inverted, Layout, Leave, AllPlayers,
         Species, Primary, Secondary, Detail,
         HudArea, HudSize, HudColor, HudReset,
+        Person, NewProfile, Name, Tag, UsualTeam, ChooseProfile, Guest, DeleteProfile, // ProfilePage's
     };
 
     struct Row {
@@ -23,6 +24,7 @@ namespace MCC::Guide {
         bool turns = false;    // left/right change it
         ImU32 swatch = 0;      // a colour beside the value
         std::string button;    // drawn after the value: what acts on it
+        void* person = nullptr; // the profile the row is, its name the label
     };
 
     // `in_view`: for the personal blade, which can also open the Players screen.

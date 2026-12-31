@@ -19,7 +19,6 @@
 #include "mcc/mcc.h"
 #include "mcc/settings/MenuSettings.h"
 #include "mcc/guide/Guide.h"
-#include "mcc/hud/Hud.h"
 
 #include "imgui.h"
 
@@ -41,11 +40,11 @@ namespace MCC::Splitscreen {
     // and mouse for player 1 live (CGameManager::get_input_device), as that game's start put them in place and the
     // Splitscreen window's Input, Bind and "Enable K/M for player1" may have changed them since: those are the
     // players', so a controller rebound to a player isn't a free one, and a join or a leave keeps them.
-    static MenuState& State() {
+    static Settings::MenuState& State() {
         auto& state = Settings::State();
         if (MCC::IsInGame() && CGameManager::running()) {
             for (int i = 0; i < kSlots; ++i)
-                state.controllerIndex[i] = CGameManager::get_profile(i)->controller_index;
+                state.seats[i].pad = CGameManager::get_profile(i)->controller_index;
             state.useKM = AlphaRing::Global::MCC::Splitscreen()->b_player0_use_km;
         }
         return state;
@@ -65,9 +64,9 @@ namespace MCC::Splitscreen {
 
     // A change goes in place as the Splitscreen window's player count puts its own (Settings::ApplySplitscreen): the
     // controllers, keyboard and mouse for player 1, split screen on above one player, and the count.
-    static void PutInPlace(const MenuState& state) {
+    static void PutInPlace(const Settings::MenuState& state) {
         auto setting = AlphaRing::Global::MCC::Splitscreen();
-        for (int i = 0; i < kSlots; ++i) CGameManager::get_profile(i)->controller_index = state.controllerIndex[i];
+        for (int i = 0; i < kSlots; ++i) CGameManager::get_profile(i)->controller_index = state.seats[i].pad;
         setting->b_player0_use_km = state.useKM;
         if (state.playerCount > 1) setting->b_override = true;
         PublishPlayerCount(std::min(state.playerCount, kGameSeats)); // last: a new player's controller before the count makes them one
@@ -78,7 +77,7 @@ namespace MCC::Splitscreen {
     static int SlotOf(int pad) {
         auto& state = State();
         for (int i = state.useKM ? 1 : 0; i < state.playerCount; ++i)
-            if (state.controllerIndex[i] == pad) return i;
+            if (state.seats[i].pad == pad) return i;
         return -1;
     }
 
@@ -150,30 +149,26 @@ namespace MCC::Splitscreen {
         if (slot >= MaxSeats() || SlotOf(pad) >= 0) return -1;
         s_join_held[pad] = true;
         s_taken[pad] = true;
-        state.controllerIndex[slot] = pad;
+        state.seats[slot].pad = pad;
+        state.seats[slot].profile = nullptr; // a guest, whoever had this controller
         state.playerCount = slot + 1;
         PutInPlace(state);
         return slot;
     }
 
-    // Everyone after the leaving player moves up a slot, keeping their controller; the leaver's goes to the slot left
-    // free, so each of the dashboard's player pages keeps a controller of its own.
-    // Their own settings go with each of them (look, buttons, colours, armor, HUD, species); in a game the teams stay,
-    // as the game keeps its players in their slots.
-    static void RotateSpecies(int slot, int count);
+    // Everyone after the leaving player moves up a seat: they, or their profile, and their controller; the leaver's guest
+    // settings and controller go to the seat left free. In a game the teams stay, as the game keeps its players in
+    // their slots.
     static bool Leave(int slot) {
         auto& state = State();
         if (slot < 0 || slot >= state.playerCount || state.playerCount <= 1) return false;
-        int last = state.playerCount - 1;
-        std::rotate(state.controllerIndex + slot, state.controllerIndex + slot + 1,
-                    state.controllerIndex + state.playerCount);
-        if (slot != last) {
-            Settings::RotatePlayers(slot, state.playerCount, !MCC::IsInGame());
-            RotateSpecies(slot, state.playerCount);
-            auto leaver = MCC::Hud::Settings(slot);
-            for (int i = slot; i < last; ++i) MCC::Hud::SetSettings(i, MCC::Hud::Settings(i + 1));
-            MCC::Hud::SetSettings(last, leaver);
-        }
+        int teams[kSlots], count = state.playerCount;
+        for (int i = 0; i < kSlots; ++i) teams[i] = state.seats[i].team;
+        state.seats[slot].profile = nullptr;
+        std::rotate(state.seats + slot, state.seats + slot + 1, state.seats + count);
+        if (MCC::IsInGame())
+            for (int i = 0; i < kSlots; ++i) state.seats[i].team = teams[i];
+        for (int i = slot; i < count; ++i) Settings::SeatChanged(i);
         --state.playerCount;
         PutInPlace(state);
         return true;
@@ -209,44 +204,26 @@ namespace MCC::Splitscreen {
     }
 
     // ---- species: each player's Spartan or Elite (CUserProfile::UseEliteModel), which Halo 2, Halo 3 and Reach read
-    // as a game loads. -1: the profile's own (player 1's, which AlphaRing copies to every player's profile).
-
-    static std::atomic<int> s_species[kSlots]; // set to -1 below
-    static const bool s_species_unset = [] { for (auto& species : s_species) species = -1; return true; }();
-
-    static void RotateSpecies(int slot, int count) {
-        int leaver = s_species[slot];
-        for (int i = slot; i + 1 < count; ++i) s_species[i] = s_species[i + 1].load();
-        s_species[count - 1] = leaver;
-    }
-
-    int Species(int seat) { return seat >= 0 && seat < kSlots ? s_species[seat].load() : -1; }
-    void RestoreSpecies(int seat, int species) {
-        if (seat >= 0 && seat < kSlots) s_species[seat] = species < 0 ? -1 : species != 0;
-    }
-
-    void ApplySpecies(int index, CUserProfile& profile) {
-        int species = index >= 0 && index < kSlots ? s_species[index].load() : -1;
-        if (species >= 0) profile.UseEliteModel = species != 0;
-    }
+    // as a game loads
 
     // The game takes an AlphaRing profile of the player's own (CGameManager::get_player_profile): only with
     // AlphaRing's split screen on, player 1's while "Override profile" is, the others' unless they share player 1's.
     static bool OwnsProfile(int slot) {
         auto setting = AlphaRing::Global::MCC::Splitscreen();
+        if (slot == 0 && Settings::HasProfile(0)) return true;
         if (!setting->b_override) return false;
-        return slot == 0 ? setting->b_override_profile : !setting->b_use_player0_profile;
+        return slot == 0 ? setting->b_override_profile : !Settings::SharesPlayerOne(slot);
     }
 
     static bool Elite(int slot) {
-        int species = s_species[slot];
+        int species = Settings::State().seats[slot].person().species;
         return species >= 0 ? species != 0 : CGameManager::get_profile(slot)->profile.UseEliteModel;
     }
 
     static void ToggleSpecies(int slot) {
         if (!OwnsProfile(slot)) return;
         bool elite = !Elite(slot);
-        s_species[slot] = elite;
+        Settings::State().seats[slot].person().species = elite;
         CGameManager::get_profile(slot)->profile.UseEliteModel = elite;
     }
 
@@ -264,7 +241,7 @@ namespace MCC::Splitscreen {
     int Seats() { return State().playerCount; }
     int SeatPad(int seat) {
         auto& state = State();
-        return seat < 0 || seat >= state.playerCount || (seat == 0 && state.useKM) ? -1 : state.controllerIndex[seat];
+        return seat < 0 || seat >= state.playerCount || (seat == 0 && state.useKM) ? -1 : state.seats[seat].pad;
     }
 
     // In a game the seats beyond its own are there to take only where a module has them (Extra.h); at the menus always,
@@ -285,7 +262,7 @@ namespace MCC::Splitscreen {
         if (seat < 0 || seat >= state.playerCount || pad < 0 || pad >= kMaxPads || SlotOf(pad) >= 0) return false;
         s_join_held[pad] = true;
         s_taken[pad] = true;
-        state.controllerIndex[seat] = pad;
+        state.seats[seat].pad = pad;
         PutInPlace(state);
         LOG_INFO("Players: controller {} takes over player {}", pad + 1, seat + 1);
         return true;
@@ -357,14 +334,14 @@ namespace MCC::Splitscreen {
 
         float x = at.x + unit * 0.8f;
         char line[64];
-        std::snprintf(line, sizeof(line), "PLAYER %d", slot + 1);
+        std::snprintf(line, sizeof(line), "%d  %s", slot + 1, joined ? Settings::SeatName(slot).c_str() : "");
         draw->AddText(ImVec2(x, at.y + unit * 0.7f), joined ? color : IM_COL32(160, 160, 160, 255), line);
         const char* status;
         if (!joined) {
             status = changes ? "Press A to join" : "Free";
         } else if (slot == 0 && state.useKM) {
             status = "Keyboard & mouse";
-        } else if (int pad = state.controllerIndex[slot]; pad < 0 || pad >= kMaxPads) {
+        } else if (int pad = state.seats[slot].pad; pad < 0 || pad >= kMaxPads) {
             status = "No controller"; // the Splitscreen window's NONE
         } else {
             bool connected = s_connected[pad];

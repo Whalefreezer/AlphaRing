@@ -5,6 +5,7 @@
 #include "mcc/mcc.h"
 #include "mcc/CGameGlobal.h"
 #include "mcc/module/Module.h"
+#include "mcc/settings/MenuSettings.h"
 #include "mcc/splitscreen/LeftRight.h"
 
 #include <offset_halo1.h>
@@ -371,9 +372,9 @@ namespace MCC::Hud {
         ImGui::SameLine();
         bool copy = ImGui::Button("Copy to all players");
 
-        if (changed) SetSettings(p, player);
+        if (changed) AlphaRing::MenuSettings::SetHud(p, player);
         if (copy)
-            for (int other = 0; other < kPlayers; ++other) SetSettings(other, player);
+            for (int other = 0; other < kPlayers; ++other) AlphaRing::MenuSettings::SetHud(other, player);
     }
 
     static void Window() {
@@ -381,8 +382,8 @@ namespace MCC::Hud {
                            "Halo Reach. Changes show up right away and are saved as this menu closes.");
         if (ImGui::BeginTabBar("players")) {
             for (int p = 0; p < kPlayers; ++p) {
-                char label[16];
-                snprintf(label, sizeof(label), "Player %d", p + 1);
+                char label[64];
+                snprintf(label, sizeof(label), "%s###%d", AlphaRing::MenuSettings::SeatName(p).c_str(), p);
                 if (ImGui::BeginTabItem(label)) {
                     PlayerTab(p);
                     ImGui::EndTabItem();

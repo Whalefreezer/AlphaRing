@@ -172,32 +172,28 @@ static void log_match_settings(const char* when) {
               MCC::IsInGame());
 }
 
-void CGameManager::apply_profiles() {
+// The profile is made whole - with the player laid over player 1's - before it's written: the game can read it at any
+// time from its own thread (Halo 3 does as a settings reload re-runs the match setup), and a copy of player 1's profile
+// without the player's armor in between was read as theirs.
+void CGameManager::apply_profile(int index) {
     auto p_mng = GameManager();
-    if (!MCC::IsInGame() || !p_mng)
+    auto profile = get_profile(index);
+    if (!MCC::IsInGame() || !p_mng || !profile)
         return;
     // Always use player 0's real XUID — fake XUIDs for players 2 and up are unknown to the original game functions
     auto xuid = get_xuid(0);
-    if (!xuid)
+    auto* base = xuid ? p_mng->ppOriginal.get_player_profile(p_mng, xuid) : nullptr;
+    if (!base)
         return;
-    auto* base_profile = p_mng->ppOriginal.get_player_profile(p_mng, xuid);
-    auto* base_mapping  = p_mng->ppOriginal.retrive_gamepad_mapping(p_mng, xuid);
-    if (!base_profile || !base_mapping)
-        return;
-    // Each profile is made whole - with the armor picked for the player - before it's written: the game can read
-    // it at any time from its own thread (Halo 3 does as a settings reload re-runs the match setup), and a copy of
-    // player 1's profile without the pick in between was read as the player's armor (ApplyAll applies it again).
-    static CUserProfile s_profile;
-    for (int i = 0; i < kMaxSeats; ++i) {
-        auto profile = get_profile(i);
-        if (profile) {
-            memcpy(&s_profile, base_profile, sizeof(CUserProfile));
-            MCC::Splitscreen::ApplySpecies(i, s_profile);
-            AlphaRing::MenuSettings::ApplyArmor(i, s_profile);
-            memcpy(&profile->profile, &s_profile, sizeof(CUserProfile));
-            memcpy(&profile->mapping,  base_mapping,  sizeof(CGamepadMapping));
-        }
-    }
+    std::lock_guard lock(AlphaRing::MenuSettings::Mutex());
+    static CUserProfile s_profile; // too big for some games' stacks
+    memcpy(&s_profile, base, sizeof(CUserProfile));
+    AlphaRing::MenuSettings::Dress(index, s_profile);
+    memcpy(&profile->profile, &s_profile, sizeof(CUserProfile));
+}
+
+void CGameManager::apply_profiles() {
+    for (int i = 0; i < kMaxSeats; ++i) apply_profile(i);
 }
 
 // Events some engines can't take while a match is still being set up, so they

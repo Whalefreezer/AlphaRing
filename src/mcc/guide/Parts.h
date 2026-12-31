@@ -43,6 +43,9 @@ namespace MCC::Guide {
 
     float Ease(ULONGLONG since, ULONGLONG now, float time); // 0 to 1, slowing down
     ImU32 SeatColor(int seat);
+    // Who's in a seat, small: their tag, or the seat's number, in their colour. `y` is its middle; returns its width.
+    float BadgeWidth(float size, int seat);
+    float Badge(ImDrawList* dl, float x, float y, float size, int seat, bool filled);
     const Draw::Gradient& TeamFill(int team);
 
     struct Hint { const char* buttons; const char* label; };

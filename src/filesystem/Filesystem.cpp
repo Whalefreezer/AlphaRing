@@ -15,6 +15,13 @@ std::string AlphaRing::Filesystem::ModuleFile(const char *name) {
     return (std::filesystem::path(module_path).parent_path() / name).string();
 }
 
+const std::filesystem::path& AlphaRing::Filesystem::SharedFolder() {
+    namespace fs = std::filesystem;
+    // from MCC/Binaries/Win64
+    static const fs::path folder = fs::weakly_canonical(fs::path(ModuleFile("")) / ".." / ".." / "..") / "alpha_ring";
+    return folder;
+}
+
 bool AlphaRing::Filesystem::Init() {
     const char* home_dir = "../../../alpha_ring";
 

@@ -44,4 +44,4 @@ struct CGameGlobal {
 static_assert((sizeof(CGameGlobal::GameData) == 0x2BF30));
 
 extern CGameGlobal** g_ppGameGlobal;
-inline CGameGlobal* GameGlobal() {return *g_ppGameGlobal;}
+inline CGameGlobal* GameGlobal() {return g_ppGameGlobal ? *g_ppGameGlobal : nullptr;} // null before MCC has started

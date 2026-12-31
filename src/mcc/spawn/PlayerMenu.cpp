@@ -68,7 +68,7 @@ namespace MCC::Spawn {
                 default:
                     return;
             }
-            MCC::Hud::SetSettings(player, hud);
+            AlphaRing::MenuSettings::SetHud(player, hud);
         }
 
         // The triggers, as two of the button bits XInput leaves unused.
@@ -420,7 +420,7 @@ namespace MCC::Spawn {
             }
 
             // outside the lock: the HUD settings have a lock of their own
-            if (hud_reset) MCC::Hud::SetSettings(player, MCC::Hud::PlayerHud());
+            if (hud_reset) AlphaRing::MenuSettings::SetHud(player, MCC::Hud::PlayerHud());
             if (hud_turn) TurnHud(player, hud_row, hud_turn);
             if (hud_reset || hud_turn) AlphaRing::MenuSettings::Save();
             if (refresh) Catalog::Refresh(game, true); // the menu just opened, or Y

@@ -1,6 +1,8 @@
 #define NOMINMAX
 #include "PlayerRows.h"
 
+#include "ProfilePage.h"
+
 #include "common.h"
 
 #include "global/Global.h"
@@ -26,7 +28,7 @@ namespace MCC::Guide {
     static int Cycle(int value, int step, int count) { return ((value + step) % count + count) % count; }
 
     const char* TabName(int tab) {
-        constexpr const char* kNames[kTabs] = {"Settings", "Armour", "HUD"};
+        constexpr const char* kNames[kTabs] = {"Profile", "Settings", "Armour", "HUD"};
         return kNames[tab];
     }
 
@@ -45,34 +47,34 @@ namespace MCC::Guide {
         auto& ms = Settings::State();
         if (ms.playerCount <= 1) return false;
         for (int i = 0; i < ms.playerCount; ++i)
-            if (i != seat && ms.teamIndex[i] == ms.teamIndex[seat]) return false;
+            if (i != seat && ms.seats[i].team == ms.seats[seat].team) return false;
         return true;
     }
 
     void SwitchTeam(int seat) {
-        auto& team = Settings::State().teamIndex[seat];
+        auto& team = Settings::State().seats[seat].team;
         team = team ? 0 : 1;
         Settings::ApplyPlayerTeam(seat);
         MarkChanged(false);
     }
 
-    // Players 2 and up take player 1's whole profile ("Same settings as player 1", the overlay's "Use player1's profile").
-    static bool SharesPlayerOne(int seat) { return seat > 0 && Settings::State().usePlayer0Profile; }
-
     std::vector<Row> Rows(int seat, int tab, bool in_view) {
         auto& ms = Settings::State();
         std::vector<Row> rows;
-        bool shares = SharesPlayerOne(seat);
-        if (tab == TabSettings) {
-            if (TeamsOffered()) rows.push_back({RowId::Team, "Team", TeamName(ms.teamIndex[seat]), true});
+        auto& person = ms.seats[seat].person();
+        bool shares = Settings::SharesPlayerOne(seat);
+        if (tab == TabProfile) {
+            rows = ProfilePage::Rows(seat);
+        } else if (tab == TabSettings) {
+            if (TeamsOffered()) rows.push_back({RowId::Team, "Team", TeamName(ms.seats[seat].team), true});
             if (shares) {
                 rows.push_back({RowId::OwnSettings, "Same as player 1", "Use my own", false, 0, "A"});
             } else {
-                auto& profiles = Settings::Profiles();
-                int layout = std::clamp(ms.controllerProfile[seat], 0, (int)profiles.size() - 1);
-                rows.push_back({RowId::LookSpeed, "Look speed", std::to_string(ms.sensitivity[seat]), true});
-                rows.push_back({RowId::Inverted, "Inverted look", ms.invert[seat] ? "On" : "Off", true});
-                rows.push_back({RowId::Layout, "Buttons", profiles[layout].name, true});
+                auto& layouts = Settings::Layouts();
+                int layout = std::clamp(person.layout, 0, (int)layouts.size() - 1);
+                rows.push_back({RowId::LookSpeed, "Look speed", std::to_string(person.look_speed), true});
+                rows.push_back({RowId::Inverted, "Inverted look", person.inverted ? "On" : "Off", true});
+                rows.push_back({RowId::Layout, "Buttons", layouts[layout].name, true});
             }
             if (in_view) rows.push_back({RowId::AllPlayers, "All players", "Open", false, 0, "A"});
             if (Split::HowToLeave(seat) != Split::LeaveRule::OnlyPlayer)
@@ -84,7 +86,7 @@ namespace MCC::Guide {
             }
             constexpr const char* kParts[] = {"Main colour", "Second colour", "Detail"};
             for (int c = 0; c < 3; ++c) {
-                int color = std::clamp(ms.playerColors[seat].colors[c], 0, kColors - 1);
+                int color = std::clamp(person.colors[c], 0, kColors - 1);
                 rows.push_back({(RowId)((int)RowId::Primary + c), kParts[c], k_colorNames[color], true, defaultColors[color]});
             }
             if (Split::SeatOwnsProfile(seat))
@@ -101,22 +103,19 @@ namespace MCC::Guide {
     }
 
     bool Turn(int seat, RowId row, int step) {
-        auto& ms = Settings::State();
+        auto& person = Settings::State().seats[seat].person();
         switch (row) {
             case RowId::LookSpeed: {
-                int speed = std::clamp(ms.sensitivity[seat] + step, 1, kMaxLook);
-                if (speed == ms.sensitivity[seat]) return false;
-                ms.sensitivity[seat] = speed;
-                Settings::ApplyPlayerControls(seat);
+                int speed = std::clamp(person.look_speed + step, 1, kMaxLook);
+                if (speed == person.look_speed) return false;
+                person.look_speed = speed;
                 break;
             }
             case RowId::Inverted:
-                ms.invert[seat] = !ms.invert[seat];
-                Settings::ApplyPlayerControls(seat);
+                person.inverted = !person.inverted;
                 break;
             case RowId::Layout:
-                ms.controllerProfile[seat] = Cycle(ms.controllerProfile[seat], step, (int)Settings::Profiles().size());
-                Settings::ApplyPlayerMapping(seat);
+                person.layout = Cycle(person.layout, step, (int)Settings::Layouts().size());
                 break;
             case RowId::Species:
                 Split::ToggleSeatSpecies(seat);
@@ -125,9 +124,8 @@ namespace MCC::Guide {
             case RowId::Primary:
             case RowId::Secondary:
             case RowId::Detail: {
-                int& color = ms.playerColors[seat].colors[(int)row - (int)RowId::Primary];
+                int& color = person.colors[(int)row - (int)RowId::Primary];
                 color = Cycle(color, step, kColors);
-                Settings::ApplyPlayerColors(seat);
                 break;
             }
             case RowId::HudSize:
@@ -144,13 +142,14 @@ namespace MCC::Guide {
                     hud.recolor = hue >= 0;
                     if (hue >= 0) hud.hue = hue * 30.0f;
                 }
-                MCC::Hud::SetSettings(seat, hud);
+                Settings::SetHud(seat, hud);
                 MarkChanged(false); // drawn from the next frame
                 return true;
             }
             default:
-                return false;
+                return ProfilePage::Turn(seat, row, step);
         }
+        Settings::ApplyPlayer(seat);
         MarkChanged(true);
         return true;
     }
@@ -158,15 +157,14 @@ namespace MCC::Guide {
     bool Press(int seat, RowId row) {
         switch (row) {
             case RowId::OwnSettings:
-                Settings::State().usePlayer0Profile = false;
-                AlphaRing::Global::MCC::Splitscreen()->b_use_player0_profile = false;
+                Settings::ShareGuests(false);
                 MarkChanged(true);
                 return true;
             case RowId::Inverted:
             case RowId::Species:
                 return Turn(seat, row, 1);
             case RowId::HudReset:
-                MCC::Hud::SetSettings(seat, MCC::Hud::PlayerHud());
+                Settings::SetHud(seat, MCC::Hud::PlayerHud());
                 MarkChanged(false);
                 return true;
             default:
