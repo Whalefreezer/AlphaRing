@@ -31,11 +31,14 @@ namespace AlphaRing::Hook {
     }
 
     // An MCC build we look offsets up in has to have every one of the executable's, but these: the first two
-    // nothing uses yet, without the others there are no custom games (mcc/games). (Not the XUID lookup: without its hook a split-screen player changing team freezes the game.)
+    // nothing uses yet, without the next six there are no custom games (mcc/games), without the last five MCC starts
+    // as usual (mcc/Startup.cpp). (Not the XUID lookup: without its hook a split-screen player changing team freezes the game.)
     static bool Optional(const AlphaRing::Offset& offset) {
         for (const AlphaRing::Offset* optional : {&OFFSET_MCC_PF_GET_PROFILE, &OFFSET_MCC_PV_WINDOWFOCUSED,
                 &OFFSET_MCC_PF_LAUNCH, &OFFSET_MCC_PF_LAUNCH_EMPTY, &OFFSET_MCC_PF_LAUNCH_FILL,
-                &OFFSET_MCC_PF_GAMES_LOADING, &OFFSET_MCC_PV_GAMES, &OFFSET_MCC_PF_TICK})
+                &OFFSET_MCC_PF_GAMES_LOADING, &OFFSET_MCC_PV_GAMES, &OFFSET_MCC_PF_TICK,
+                &OFFSET_MCC_PF_STARTUP_MOVIES, &OFFSET_MCC_PV_MENU_STATES,
+                &OFFSET_MCC_PF_MENU_STATE_IS, &OFFSET_MCC_PV_SIGN_IN, &OFFSET_MCC_PF_BOOT_MOVIES_DONE})
             if (&offset == optional) return true;
         return strncmp(offset.name, "OFFSET_MCC_WS_", 14) == 0; // the Windows Store build's
     }

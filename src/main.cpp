@@ -4,6 +4,7 @@
 #include "hook/Hook.h"
 #include "render/Render.h"
 #include "mcc/mcc.h"
+#include "mcc/Startup.h"
 #include "mcc/settings/MenuSettings.h"
 
 static bool Initialize() {
@@ -43,6 +44,7 @@ static bool Initialize() {
 
     // after Input::Init, which loads the cfg the button layouts are seeded from
     AlphaRing::MenuSettings::Initialize();
+    MCC::Startup::Initialize();
 
     result = AlphaRing::Render::Initialize();
 

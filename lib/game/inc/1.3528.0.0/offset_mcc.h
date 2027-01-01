@@ -18,6 +18,11 @@ DefOffset(OFFSET_MCC_PF_LAUNCH_FILL, 0x46BCC4) // (block, char) - fills in the s
 DefOffset(OFFSET_MCC_PF_GAMES_LOADING, 0x1E4C90) // bool (games) - MCC still has games to load or unload
 DefOffset(OFFSET_MCC_PV_GAMES, 0x4000BC0) // games*, MCC's list of the games' DLLs
 DefOffset(OFFSET_MCC_PF_TICK, 0x1F95F8) // called all the time on MCC's own thread, at the menus too
+DefOffset(OFFSET_MCC_PF_STARTUP_MOVIES, 0x17F3574) // (movie player) - reads the startup videos' list and sets them up (mcc/Startup.cpp)
+DefOffset(OFFSET_MCC_PV_MENU_STATES, 0x4001648) // states*, the menus' state machine
+DefOffset(OFFSET_MCC_PF_MENU_STATE_IS, 0x3CF668) // bool (states, int) - is this the one they're in?
+DefOffset(OFFSET_MCC_PV_SIGN_IN, 0x4001578) // who is signed in, and signing in
+DefOffset(OFFSET_MCC_PF_BOOT_MOVIES_DONE, 0x1FDFBC) // () - the logo videos are over; does nothing in another state
 
 DefOffset(OFFSET_MCC_WS_PF_MODULELOAD, 0x1DFD5C) /*0x42F168*/
 DefOffset(OFFSET_MCC_WS_PF_MODULEUNLOAD, 0x1E00C0) /*0x42F4CC*/

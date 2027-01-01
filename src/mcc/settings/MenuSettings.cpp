@@ -12,6 +12,7 @@
 #include "mcc/module/patch/PatchConfig.h"
 #include "mcc/hud/Hud.h"
 #include "mcc/mcc.h"
+#include "mcc/Startup.h"
 #include "mcc/splitscreen/Splitscreen.h"
 #include "mcc/splitscreen/Seats.h"
 #include "render/imgui/game/xbox/CXboxColorMapping.h"
@@ -50,8 +51,8 @@ namespace AlphaRing::MenuSettings {
     static constexpr uint32_t k_extraMagic = 0x50535241;
     // 1: hot join, then each of the first four players' species and HUD; 2 added the seats beyond the first four, which
     // every block before this one has no room for, and the controllers beyond XInput's four; 3 the vote after a game;
-    // 4 the profiles sitting in the first four seats, and the guests' tags. The settings by seat in all of this are the guests'.
-    static constexpr uint32_t k_extraVersion = 4;
+    // 4 the profiles sitting in the first four seats, and the guests' tags; 5 starting at the main menu. The settings by seat in all of this are the guests'.
+    static constexpr uint32_t k_extraVersion = 5;
 
     // In the file, "no controller" for one of the first four players: other builds know controllers 0 to 3 only.
     static constexpr int k_fileNoPad = 4;
@@ -352,6 +353,7 @@ namespace AlphaRing::MenuSettings {
         for (int i = 0; i < kGameSeats; ++i)
             WriteString(os, s_state.seats[i].profile ? s_state.seats[i].profile->file : std::string());
         for (auto& seat : s_state.seats) WriteString(os, seat.guest.tag);
+        Write(os, (uint8_t)MCC::Startup::SkipChosen());
     }
 
     // A finite number in range, else what it was.
@@ -428,6 +430,7 @@ namespace AlphaRing::MenuSettings {
             if (!ReadString(is, s_state.seats[i].guest.tag)) return;
             if (s_state.seats[i].guest.tag.size() > kLongestTag) s_state.seats[i].guest.tag.clear();
         }
+        if (version >= 5 && Read(is, flag)) MCC::Startup::ChooseSkip(flag != 0);
     }
 
     // `version` 0 is a file from before the menus were united.

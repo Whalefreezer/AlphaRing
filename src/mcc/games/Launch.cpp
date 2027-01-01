@@ -5,6 +5,7 @@
 #include "common.h"
 #include "filesystem/Filesystem.h"
 #include "hook/Hook.h"
+#include "mcc/Startup.h"
 #include "mcc/CGameEngine.h"
 #include "mcc/CGameGlobal.h"
 #include "mcc/CGameManager.h"
@@ -215,6 +216,7 @@ namespace MCC::Games {
     }
 
     static __int64 Tick(void* a, void* b, void* c, void* d) {
+        Startup::Tick();
         Step();
         return s_tick(a, b, c, d);
     }

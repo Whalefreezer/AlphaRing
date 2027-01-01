@@ -17,6 +17,7 @@
 #include "mcc/CGameManager.h"
 #include "mcc/CGamepadMapping.h"
 #include "mcc/mcc.h"
+#include "mcc/Startup.h"
 #include "mcc/settings/MenuSettings.h"
 #include "mcc/splitscreen/Extra.h"
 #include "mcc/splitscreen/LeftRight.h"
@@ -375,6 +376,8 @@ namespace MCC::Guide {
                  ms.useKM = !ms.useKM;
                  setting->b_player0_use_km = ms.useKM;
              }},
+            {"Start at the main menu", "From the next start: no logo videos, and no title screen waiting for a button.",
+             on(MCC::Startup::SkipChosen()), true, [] { MCC::Startup::ChooseSkip(!MCC::Startup::SkipChosen()); }},
         };
     }
 

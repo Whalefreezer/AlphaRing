@@ -41,7 +41,7 @@ const OffsetPatterns kMccPatterns[] = {
         Rel("74 ?? 48 8B 0D ?? ?? ?? ?? 48 8D 54 24 20 E8 ?? ?? ?? ?? 84 C0 74 ?? B0 01 EB", 0xf, 0x13, 0x0)}},
     {&OFFSET_MCC_PF_LAUNCH_EMPTY, 0x1e6330, Code, {
         At("48 89 5C 24 08 57 48 83 EC 20 33 C0 48 8B D9 33 FF", 0x0),
-        Rel("E8 ?? ?? ?? ?? 4C 8D 85 20 02 00 00 49 8B D5 48 8B 4C 24 30", 0x1, 0x5, 0x0)}},
+        Rel("E8 ?? ?? ?? ?? 4C 8D 44 24 20 48 8B D7 48 8B CB E8 ?? ?? ?? ?? 84 C0 74", 0x1, 0x5, 0x0)}},
     {&OFFSET_MCC_PF_LAUNCH_FILL, 0x46bcc4, Code, {
         At("48 89 5C 24 10 48 89 74 24 18 48 89 7C 24 20 55 41 54 41 55 41 56 41 57 48 8D 6C 24 90 48 81 EC 70 01 00 00", 0x0),
         Rel("E8 ?? ?? ?? ?? 84 C0 4C 8B 7D 90 0F 84 ?? ?? ?? ?? 49 89 9F C8 00 00 00", 0x1, 0x5, 0x0)}},
@@ -54,6 +54,20 @@ const OffsetPatterns kMccPatterns[] = {
     {&OFFSET_MCC_PF_TICK, 0x1f95f8, Code, {
         At("48 8B C4 55 41 54 41 55 41 56 41 57 48 8D 68 A1 48 81 EC D0 00 00 00 48 C7 45 A7 FE FF FF FF 48 89 58 10 48 89 70 18 48 89 78 20 0F 29 70 C8 0F 29 78 B8", 0x0),
         Rel("48 8D 05 ?? ?? ?? ?? 48 89 44 24 78 48 8D 05 ?? ?? ?? ?? 48 89 44 24 70", 0x3, 0x7, 0x0)}},
+    {&OFFSET_MCC_PF_STARTUP_MOVIES, 0x17f3574, Code, {
+        At("48 8B C4 55 41 54 41 55 41 56 41 57 48 8D 68 A1 48 81 EC C0 00 00 00 48 C7 45 17 FE FF FF FF", 0x0)}},
+    {&OFFSET_MCC_PV_MENU_STATES, 0x4001648, Data, {
+        Rel("48 8B 0D ?? ?? ?? ?? 48 8B 41 08 48 85 C0 75 ?? 48 8B 01 C6 40 10 01", 0x3, 0x7, 0x0),
+        Rel("48 8B 0D ?? ?? ?? ?? 48 8B 41 08 48 85 C0 75 ?? 48 8B 01 40 38 70 10", 0x3, 0x7, 0x0)}},
+    {&OFFSET_MCC_PF_MENU_STATE_IS, 0x3cf668, Code, {
+        At("40 53 48 83 EC 20 4C 8B C1 33 C0 48 8B 49 08 8B DA", 0x0),
+        Rel("E8 ?? ?? ?? ?? 84 C0 74 ?? 8A 87 95 00 00 00 38 87 96 00 00 00", 0x1, 0x5, 0x0)}},
+    {&OFFSET_MCC_PV_SIGN_IN, 0x4001578, Data, {
+        Rel("48 8B 0D ?? ?? ?? ?? 48 85 C9 74 ?? 33 C0 44 8B C2 49 8D 53 D8", 0x3, 0x7, 0x0),
+        Rel("48 8B 0D ?? ?? ?? ?? 44 8D 4E 01 40 38 B1 E8 01 00 00 75 ?? 44 8B C3", 0x3, 0x7, 0x0)}},
+    {&OFFSET_MCC_PF_BOOT_MOVIES_DONE, 0x1fdfbc, Code, {
+        At("48 83 EC 28 48 8B 0D ?? ?? ?? ?? BA 07 00 00 00 E8 ?? ?? ?? ?? 84 C0 74", 0x0),
+        Rel("48 8B 89 08 01 00 00 E8 ?? ?? ?? ?? 90 48 8B 0B 48 85 C9 74", 0x8, 0xc, 0x0)}},
     {&OFFSET_MCC_WS_PF_MODULELOAD, 0x1dfd5c, Code, {}}, // Windows Store build: known build only
     {&OFFSET_MCC_WS_PF_MODULEUNLOAD, 0x1e00c0, Code, {}}, // Windows Store build: known build only
     {&OFFSET_MCC_WS_PF_DELTA_TIME, 0x585cbc, Code, {}}, // Windows Store build: known build only

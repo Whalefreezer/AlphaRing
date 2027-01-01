@@ -11,6 +11,7 @@
 #include "render/imgui/ImGui.h"
 #include "mcc/guide/Guide.h"
 #include "mcc/splitscreen/Seats.h"
+#include "mcc/Startup.h"
 #include "SteamPads.h"
 #include "TestPads.h"
 
@@ -37,6 +38,7 @@ static DWORD WINAPI XInputGetStateDetour(DWORD dwUserIndex, XINPUT_STATE* pState
     AlphaRing::Input::HoldBackCombo(dwUserIndex, pState->Gamepad);
     if (AlphaRing::Input::PadTakenByMenu(dwUserIndex, pState->Gamepad))
         ZeroMemory(&pState->Gamepad, sizeof(pState->Gamepad));
+    MCC::Startup::Press(pState->Gamepad);
 
     // A reader may skip a packet number it has seen: what it's given can change while the controller's own state
     // doesn't (a menu closing, a Start held back), so the number moves then too.
