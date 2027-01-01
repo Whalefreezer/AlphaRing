@@ -1,6 +1,6 @@
 # Progress: testable build (1 Jan 2027)
 
-**Installed now: `startup-0d112c47544f`.** One screen, this many players in multiplayer (ODST: Firefight), joining like anyone else:
+**Installed now: `startup-78e75ca93e63`.** One screen, this many players in multiplayer (ODST: Firefight), joining like anyone else:
 
 | Game | State |
 | --- | --- |
@@ -9,8 +9,8 @@
 | Halo: CE | **partly**: four players. More looks possible in classic graphics, as a [project of its own](docs/EXTRA_PLAYERS.md#halo-ce-past-four-players) |
 | Halo 2 (classic) | **partly**: four players, as before; the same |
 
-**New: Halo starts at the main menu.** No logo videos, and no title screen waiting for a button: about 15 seconds, where it
-took 22 or more. *Start at the main menu* on the Screen blade turns it off. [What it does](docs/STARTUP.md)
+**New: Halo starts at the main menu.** No logo videos, and no title screen waiting for a button: about 7 seconds after Halo
+itself starts, where it took 22 or more; 17 from pressing Play. [Where the time goes](docs/STARTUP_TIME.md) *Start at the main menu* on the Screen blade turns it off. [What it does](docs/STARTUP.md)
 
 **Local profiles, for whoever wants one.** A name, a tag and your settings, which come along to any seat and controller. Without
 one you play as a guest, as before. On the Players screen press X; in a game it's the purple blade. [How it works, what was tested](docs/PROFILES.md)

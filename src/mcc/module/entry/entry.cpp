@@ -37,7 +37,7 @@ bool Entry::update(__int64 hModule) {
 
     if (status != MH_OK) return false;
 
-    status = MH_EnableHook((void*)m_target);
+    status = MH_QueueEnableHook((void*)m_target); // EntrySet::update switches them on together
 
     if (status != MH_OK) return false;
 
@@ -61,13 +61,28 @@ bool EntrySet::update(__int64 hModule) {
 
     if (hModule == 0) return false;
 
+    remove_hooks();
     for (int i = 0; i < entryCount; ++i) result &= entryArray[i]->update(hModule);
+
+    if (auto status = MH_ApplyQueued(); status != MH_OK) {
+        LOG_ERROR("Switching a game's hooks on: {}", MH_StatusToString(status));
+        return false;
+    }
 
     return result;
 }
 
-void EntrySet::remove() {
+// Off together, then removed: one at a time, each would stop and resume every thread (src/hook/Hook.cpp).
+void EntrySet::remove_hooks() {
+    bool any = false;
+    for (int i = 0; i < entryCount; ++i)
+        if (entryArray[i]->m_target) any |= MH_QueueDisableHook((void*)entryArray[i]->m_target) == MH_OK;
+    if (any) MH_ApplyQueued();
     for (int i = 0; i < entryCount; ++i) entryArray[i]->remove();
+}
+
+void EntrySet::remove() {
+    remove_hooks();
     for (int i = 0; i < callbackCount; ++i) callbackArray[i]();
 }
 

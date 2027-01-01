@@ -3,6 +3,7 @@
 #include <offset_mcc.h>
 
 #include <atomic>
+#include <intrin.h>
 
 #include "hook/Hook.h"
 #include "input/Input.h"
@@ -42,7 +43,7 @@ namespace MCC::Startup {
     // The title screen doesn't listen from its first moment, so the button is pressed again until MCC has taken it, but not
     // for long: whatever keeps it from that is for the person to see and answer.
     static void AnswerTitle() {
-        constexpr ULONGLONG kEvery = 400, kHeld = 130, kLongest = 3000;
+        constexpr ULONGLONG kEvery = 200, kHeld = 100, kLongest = 3000;
         static ULONGLONG s_since = 0;
         static bool s_answered = false;
         static int s_presses = 0;
@@ -92,7 +93,26 @@ namespace MCC::Startup {
         if (s_down) gamepad.wButtons |= XINPUT_GAMEPAD_A;
     }
 
+    // As halo1.dll loads, it has dbghelp look up the symbols of everything in the process, for its own crash reports. Wine's
+    // then reads and checksums Steam's Linux libraries, which took a second of every start and finds nothing of use. Halo
+    // CE is told it's done; anyone else who asks, like MCC's crash handler, gets the real thing.
+    static BOOL (WINAPI* s_sym_initialize)(HANDLE process, PCSTR path, BOOL all_modules);
+
+    static BOOL WINAPI SymInitializeDetour(HANDLE process, PCSTR path, BOOL all_modules) {
+        HMODULE caller = nullptr;
+        GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                           (LPCSTR)_ReturnAddress(), &caller);
+        if (caller && caller == GetModuleHandleA("halo1.dll")) {
+            LOG_INFO("[Startup] Halo CE's symbol lookup skipped");
+            return TRUE;
+        }
+        return s_sym_initialize(process, path, all_modules);
+    }
+
     void Initialize() {
+        if (AlphaRing::Hook::IsWine() && LoadLibraryA("dbghelp.dll"))
+            AlphaRing::Hook::Detour("dbghelp.dll", {AlphaRing::Hook::DetourFunction{"SymInitialize", (void**)&s_sym_initialize, (void*)SymInitializeDetour}});
+
         if (AlphaRing::Hook::IsWS()) return; // known in the Steam build only
         AlphaRing::Hook::Offset({
             {OFFSET_MCC_PV_MENU_STATES, OFFSET_MCC_PV_MENU_STATES, (void**)&s_states},

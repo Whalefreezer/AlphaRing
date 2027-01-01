@@ -11,7 +11,8 @@ public:
     // `feature`: the EntryFeature of the namespace the hook is declared in (entry_feature), or none.
     Entry(EntrySet* set, const AlphaRing::Offset& offset, void* pDetour, AlphaRing::Feature* feature);
 
-    // Hooks it, unless its offset or one of its feature's isn't in the module's build.
+    // Makes its hook, for EntrySet::update to switch on, unless its offset or one of its feature's isn't in the
+    // module's build.
     bool update(__int64 hModule);
     void remove();
 
@@ -35,6 +36,8 @@ public:
     void on_remove(void (*callback)());
 
 private:
+    void remove_hooks();
+
     // Halo Reach reached the old limit of 20 with the FOV baseline seam (5
     // hooks); the append assert compiles out in Release, so overflow would be
     // silent. Keep headroom.

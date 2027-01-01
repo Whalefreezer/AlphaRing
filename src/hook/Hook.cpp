@@ -112,13 +112,16 @@ namespace AlphaRing::Hook {
         return true;
     }
 
+    // Hooks are made one by one but switched on together. Each switch has MinHook list every thread of the system and
+    // stop and resume all of MCC's, and under Wine those are thousands of round trips to its server: one by one, the
+    // game modules' hooks took seven seconds of MCC's start (docs/STARTUP_TIME.md).
     bool Detour(const std::initializer_list<Detour_t> &hooks) {
         for (auto &hook : hooks) {
             if (MH_CreateHook(hook.pTarget, hook.detour, hook.ppOriginal) != MH_OK ||
-                MH_EnableHook(hook.pTarget) != MH_OK)
+                MH_QueueEnableHook(hook.pTarget) != MH_OK)
                 return false;
         }
-        return true;
+        return MH_ApplyQueued() == MH_OK;
     }
 
     bool Detour(const std::initializer_list<DetourOffset>& hooks) {
@@ -132,10 +135,10 @@ namespace AlphaRing::Hook {
             }
             if ((pTarget = (LPVOID) (hModule + offset)),
                     MH_CreateHook(pTarget, hook.detour, hook.ppOriginal) != MH_OK ||
-                    MH_EnableHook(pTarget) != MH_OK)
+                    MH_QueueEnableHook(pTarget) != MH_OK)
                 return false;
         }
-        return true;
+        return MH_ApplyQueued() == MH_OK;
     }
 
     bool Detour(const char *module_name, const std::initializer_list<DetourFunction>& hooks) {
@@ -151,11 +154,11 @@ namespace AlphaRing::Hook {
                 return false;
 
             if (MH_CreateHook(pTarget, hook.detour, hook.ppOriginal) != MH_OK ||
-                MH_EnableHook(pTarget) != MH_OK)
+                MH_QueueEnableHook(pTarget) != MH_OK)
                 return false;
         }
 
-        return true;
+        return MH_ApplyQueued() == MH_OK;
     }
 
     void Offset(const std::initializer_list<FunctionOffset> &offsets) {

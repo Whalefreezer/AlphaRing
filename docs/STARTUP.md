@@ -6,9 +6,10 @@ Start Halo and the next thing to do is pick from MCC's main menu. Nothing needs 
 | --- | --- | --- |
 | Xbox Game Studios and 343 Industries logo videos | until about 17 s | not shown |
 | Title screen, "press start" | from about 18 s, until someone presses a button | 3 s, answered by itself |
-| Main menu | about 22 s with an immediate press, otherwise later | **about 15 s** |
+| Main menu | about 22 s with an immediate press, otherwise later | about 15 s, and **about 7 s** since [the start got faster](STARTUP_TIME.md) |
 
-What's left is MCC loading its games (a black screen for about 11 s) and signing in on the title screen (3 s).
+The times in between are from before that. What's left is MCC loading (a black screen for about 4 s) and signing in on the
+title screen (3 s).
 
 **To turn it off:** Start + left stick click at MCC's menus, the Screen blade, *Start at the main menu*. It counts from the
 next start, which is then MCC's own again: logos, title screen, and it waits for you.
@@ -27,7 +28,7 @@ MCC's menus are a state machine; three of its states matter here: 7 logo videos,
 2. MCC then thinks they're still owed and plays them in a window of its own (state 7), 15 s more. The function MCC calls
    when the last one ends is called at once. It does nothing in any other state.
 3. On the title screen (state 4) AlphaRing presses A on whatever controllers there are, or Enter if there are none. It
-   repeats that every 0.4 s, as the screen doesn't listen at first, and stops as soon as MCC has begun signing in. After 3 s
+   repeats that every 0.2 s, as the screen doesn't listen at first, and stops as soon as MCC has begun signing in. After 3 s
    without an answer it gives up, and the title screen waits for a person as usual.
 
 After an MCC update the places are looked up by pattern. If one isn't found, MCC just starts the normal way.
