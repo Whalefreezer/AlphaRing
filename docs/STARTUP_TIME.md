@@ -45,7 +45,8 @@ around 110. It isn't the mod, and there is no setting for one game only.
 | Steam: *Allow background processing of Vulkan shaders* | most of those waits, if Steam has been idle since the download | fans and power while idle; for all games |
 | Steam: turn *shader pre-caching* off | all of those waits, and the downloads | more first-time stutter, in all games |
 
-None of these has been changed. They apply to all of Steam.
+They apply to all of Steam. **The second is on since 1 January 2027, at Robert's request; pre-caching itself stays on.** To turn
+it off: Steam's Settings, Downloads, *Allow background processing of Vulkan shaders*. No restart needed.
 
 ## Looked at, and left alone
 | Idea | Gain | Why not |
@@ -60,7 +61,7 @@ None of these has been changed. They apply to all of Steam.
 
 ## Undoing it
 Put an older build back (`build/installed/startup-0d112c47544f.dll` is the one before, as `WTSAPI32.dll`). Nothing else was
-changed: no game file, launch option, Steam, Proton or system setting.
+changed for this: no game file, launch option, Proton or system setting, and in Steam only the shader setting above.
 
 ## Tested
 Custom games with two players in Halo 3, Reach, Halo CE, Halo 2 Anniversary and Halo 2, one after the other in one session,
